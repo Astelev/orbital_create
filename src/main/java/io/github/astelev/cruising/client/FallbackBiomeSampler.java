@@ -38,7 +38,7 @@ public final class FallbackBiomeSampler {
     public static long samples() { return samples; }
 
     public static boolean surfaceEnabled(ClientLevel level) {
-        return level != null && level.dimension().equals(Level.OVERWORLD) && ModList.get().isLoaded("distanthorizons")
+        return level != null && io.github.astelev.cruising.flight.FlightDimensions.supports(level) && ModList.get().isLoaded("distanthorizons")
                 && DhFlightConfig.ENABLED.getAsBoolean() && DhFlightConfig.FALLBACK_PLANE.getAsBoolean();
     }
 

@@ -1,5 +1,7 @@
 # Aeronautics: Cruising Speed
 
+1.1.8: height-flight tickets, passenger protection, DH adaptation and fallback sampling now support Around Planet’s Moon surface (`around_planet:moon`). Orbital cells remain exempt through Around Planet’s adapter.
+
 A standalone NeoForge mod for fast travel and distant terrain in Minecraft 1.21.1.
 Mod ID: `cruising`. Development target: **NeoForge 21.1.256**, Java 21.
 
@@ -76,7 +78,7 @@ See [DH behavior and rendering](docs/distant-horizons-flight.md) and
 ./gradlew runGameTestServer
 ```
 
-Output: `build/libs/cruising-1.0.0.jar`.
+Output: `build/libs/cruising-1.1.8.jar`.
 Optional runtime checks:
 
 ```sh

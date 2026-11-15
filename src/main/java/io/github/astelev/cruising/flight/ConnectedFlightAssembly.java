@@ -98,7 +98,7 @@ public final class ConnectedFlightAssembly {
      * This is a transient unload decision, not a terrain or persistent force-load ticket. */
     public static boolean protectOccupied(ServerSubLevel ship) {
         var level=ship.getLevel();
-        if(!FlightConfig.ENABLED.getAsBoolean() || ship.isRemoved() || !level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)
+        if(!FlightConfig.ENABLED.getAsBoolean() || ship.isRemoved() || !io.github.astelev.cruising.flight.FlightDimensions.supports(level)
                 || !HighAltitudePolicy.maySkipTerrainTicket(true,true,false,currentMinY(ship),level.getMaxBuildHeight(),FlightConfig.MIN_ALTITUDE.getAsInt()))return false;
         return level.players().stream().anyMatch(player->hasPassenger(ship,player));
     }

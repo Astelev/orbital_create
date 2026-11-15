@@ -31,7 +31,7 @@ public final class DhFlightController {
         var mc = Minecraft.getInstance();
         active = mc.level != null && mc.player != null && ModList.get().isLoaded("distanthorizons")
                 && DhFlightConfig.ENABLED.getAsBoolean() && DhFlightConfig.MODIFY_DH.getAsBoolean()
-                && mc.level.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)
+                && io.github.astelev.cruising.flight.FlightDimensions.supports(mc.level)
                 && (ClientFlightView.isActive(mc.level) || mc.gameRenderer.getMainCamera().getPosition().y > DhFlightConfig.ADAPT_ABOVE_Y.getAsInt());
         if (!active) {
             DhFlightState.publish(false, 0);

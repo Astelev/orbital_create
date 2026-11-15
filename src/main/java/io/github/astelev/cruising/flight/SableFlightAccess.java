@@ -57,7 +57,7 @@ final class SableFlightAccess {
             }
         }
         return ship != null && !ship.isRemoved() && ConnectedFlightAssembly.notDescending(ship) && HighAltitudePolicy.maySkipTerrainTicket(
-                FlightConfig.ENABLED.getAsBoolean(), level.dimension().equals(Level.OVERWORLD), false,
+                FlightConfig.ENABLED.getAsBoolean(), io.github.astelev.cruising.flight.FlightDimensions.supports(level), false,
                 ConnectedFlightAssembly.currentMinY(ship), level.getMaxBuildHeight(), FlightConfig.MIN_ALTITUDE.getAsInt());
     }
 }
