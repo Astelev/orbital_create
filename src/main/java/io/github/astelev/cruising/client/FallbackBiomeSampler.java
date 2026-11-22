@@ -85,8 +85,10 @@ public final class FallbackBiomeSampler {
                     int z = cell.z() * FallbackBiomeColors.CELL_SIZE + FallbackBiomeColors.CELL_SIZE / 2;
                     var biome = generator.getBiomeSource().getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(height),
                             QuartPos.fromBlock(z), sampler);
+                    int offset=DhFallbackBridge.biomeHeightOffset(biome,seaLevel,height);
+                    if(generator.getClass().getName().equals("io.github.astelev.around_planet.moon.MoonChunkGenerator"))offset=generator.getBaseHeight(x,z,net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG,level,level.getChunkSource().randomState())-1-height;
                     FallbackBiomeColors.observe(batch.generation(), batch.dimension(), x, z,
-                            DhFallbackBridge.biomeColor(biome, x, z), DhFallbackBridge.biomeHeightOffset(biome,seaLevel,height),DhFallbackBridge.waterSurface(biome));
+                            DhFallbackBridge.biomeColor(biome, x, z), offset,DhFallbackBridge.waterSurface(biome));
                     samples++;
                     // Cooperative budget: no queued backlog, one small batch per client tick.
                     // One in-flight biome lookup cannot be interrupted; the next one is deferred.

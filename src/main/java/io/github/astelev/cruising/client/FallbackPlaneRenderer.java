@@ -33,6 +33,8 @@ import java.io.IOException;
 
 @EventBusSubscriber(modid = CruisingSpeed.MODID, value = Dist.CLIENT)
 public final class FallbackPlaneRenderer {
+    private static int fallbackColor(){var level=Minecraft.getInstance().level;return io.github.astelev.cruising.compat.dh.LunarBiomePalette.fallback(level==null?null:level.dimension().location().toString(),DhFlightConfig.FALLBACK_COLOR.getAsInt());}
+
     private static ShaderInstance shader;
     private static DynamicTexture palette, coverageAtlas;
     private static VertexBuffer surfaceMesh;
@@ -83,7 +85,7 @@ public final class FallbackPlaneRenderer {
                     originCellX * (float) FallbackBiomeColors.CELL_SIZE,
                     originCellZ * (float) FallbackBiomeColors.CELL_SIZE,
                     FallbackBiomeColors.WIDTH * (float) FallbackBiomeColors.CELL_SIZE,
-                    DhFlightConfig.FALLBACK_COLOR.getAsInt(), frame.dhClearDepth(), frame.lightmap(), mc.getMainRenderTarget().getDepthTextureId(), frame.vanillaClearDepth(), DhFlightConfig.FALLBACK_BRIGHTNESS.get().floatValue(), surfaceMesh, coverageAtlas.getId());
+                    fallbackColor(), frame.dhClearDepth(), frame.lightmap(), mc.getMainRenderTarget().getDepthTextureId(), frame.vanillaClearDepth(), DhFlightConfig.FALLBACK_BRIGHTNESS.get().floatValue(), surfaceMesh, coverageAtlas.getId());
             frames++;
         } catch (ReflectiveOperationException | RuntimeException e) {
             failed = true;
@@ -125,7 +127,7 @@ public final class FallbackPlaneRenderer {
         if (palette == null) palette = new DynamicTexture(FallbackBiomeColors.WIDTH, FallbackBiomeColors.WIDTH, false);
         originCellX = newX;
         originCellZ = newZ;
-        int fallback = DhFlightConfig.FALLBACK_COLOR.getAsInt();
+        int fallback = fallbackColor();
         var pixels = palette.getPixels();
         int[][] heights = new int[FallbackBiomeColors.WIDTH][FallbackBiomeColors.WIDTH];
         boolean[][] water = new boolean[FallbackBiomeColors.WIDTH][FallbackBiomeColors.WIDTH];

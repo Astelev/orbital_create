@@ -1,5 +1,7 @@
 # Aeronautics: Cruising Speed
 
+1.1.9: explicit gray palettes and absolute fallback heights for Around Planet lunar biomes. In integrated worlds, the Moon’s pure height field supplies exact fallback elevations without generating or loading chunks; remote clients retain palette estimates. Unsampled lunar cells use neutral gray instead of the configured terrestrial fallback color.
+
 1.1.8: height-flight tickets, passenger protection, DH adaptation and fallback sampling now support Around Planet’s Moon surface (`around_planet:moon`). Orbital cells remain exempt through Around Planet’s adapter.
 
 A standalone NeoForge mod for fast travel and distant terrain in Minecraft 1.21.1.
@@ -8,7 +10,7 @@ Mod ID: `cruising`. Development target: **NeoForge 21.1.256**, Java 21.
 With **Distant Horizons 3.3.3**, Cruising Speed fills missing terrain with a cheap,
 biome-colored surface. Static biome-height estimates, optional smoothing and
 closed boundary skirts provide a rough silhouette until real LODs are ready.
-It does not run the terrain generator to predict surface height. Ready DH and
+Ordinary biome fallback does not run the terrain generator to predict surface height. The supported Around Planet Moon generator is a height-field exception: its direct height query is chunk-free. Ready DH and
 Minecraft terrain takes over through a world-space ownership mask and depth.
 
 Optional DH adaptations use coarse detail during high flight, refine after

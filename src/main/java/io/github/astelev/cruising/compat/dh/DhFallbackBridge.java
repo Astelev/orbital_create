@@ -51,6 +51,7 @@ public final class DhFallbackBridge {
     }
 
     public static int biomeColor(Holder<Biome> holder, int x, int z) {
+        int lunar=LunarBiomePalette.color(holder.unwrapKey().map(k->k.location().toString()).orElse(null));if(lunar>=0)return lunar;
         var biome = holder.value();
         if (holder.is(Biomes.DESERT) || holder.is(BiomeTags.IS_BEACH))
             return holder.is(Biomes.STONY_SHORE) ? 0x858585 : 0xd9c58c;
@@ -60,6 +61,7 @@ public final class DhFallbackBridge {
     }
 
     public static int biomeHeightOffset(Holder<Biome> biome, int seaLevel, int baseHeight) {
+        int lunar=LunarBiomePalette.height(biome.unwrapKey().map(k->k.location().toString()).orElse(null));if(lunar>=0)return lunar-baseHeight;
         if (waterSurface(biome))
             return BiomeSurfaceHeights.seaOffset(seaLevel,baseHeight);
         return BiomeSurfaceHeights.offset(biome.unwrapKey().map(key -> key.location().toString()).orElse(null),
