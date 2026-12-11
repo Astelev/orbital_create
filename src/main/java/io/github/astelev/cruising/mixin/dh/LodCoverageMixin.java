@@ -20,12 +20,12 @@ public abstract class LodCoverageMixin {
     @Inject(method="getAndBuildRenderData",at=@At("HEAD"))
     private void cruising$beginCoverage(CallbackInfoReturnable<Object> cir) { cruising$coverage=null; }
     @Inject(method="getRenderSourceForPos",at=@At("RETURN"))
-    private void cruising$captureColumns(long pos, @Coerce Object direction, CallbackInfoReturnable<Object> cir) {
+    private void cruising$captureColumns(long pos, @Coerce Object direction, @Coerce Object definition, CallbackInfoReturnable<Object> cir) {
         if(direction==null) cruising$coverage=DhLodCoverageBridge.capture(cir.getReturnValue());
     }
     @Inject(method="uploadToGpuAsync",at=@At("RETURN"))
     private void cruising$attachCoverage(CompletableFuture<Void> parent, ArrayList<ByteBuffer> opaque,
-            ArrayList<ByteBuffer> transparent, CallbackInfoReturnable<CompletableFuture<Object>> cir) {
+            ArrayList<ByteBuffer> transparent, ArrayList<ByteBuffer> withoutSsao, com.seibel.distanthorizons.api.enums.rendering.EDhApiTerrainVertexFormat format, CallbackInfoReturnable<CompletableFuture<Object>> cir) {
         var snapshot=cruising$coverage;
         cir.getReturnValue().thenAccept(buffer -> DhLodCoverage.attach(buffer,snapshot));
     }

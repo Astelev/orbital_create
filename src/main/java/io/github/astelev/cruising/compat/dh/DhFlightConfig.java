@@ -21,7 +21,7 @@ public final class DhFlightConfig {
     static {
         var builder = new ModConfigSpec.Builder();
         builder.push("distantHorizonsFlight");
-        ENABLED = builder.comment("Enable DH 3.3.3 integration. The biome surface also works near the ground; camera-height flight adaptations are separately configurable.",
+        ENABLED = builder.comment("Enable DH 3.4.1 integration. The biome surface also works near the ground; camera-height flight adaptations are separately configurable.",
                 "Allows generation during fast flight without disabling DH's server-load or queue safeguards.")
                 .translation("cruising.configuration.enabled").define("enabled", true);
         MODIFY_DH = builder.comment("Allow progressive generation, fast-motion pause bypass, and generation/retrieval/mesh priority changes. Existing render detail is preserved.",

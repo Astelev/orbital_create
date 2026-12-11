@@ -10,7 +10,7 @@ import org.joml.Matrix4f;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
-/** Lazily linked to the optional DH 3.3.3 classes; never loads them without DH. */
+/** Lazily linked to the optional DH 3.4.1 classes; never loads them without DH. */
 public final class DhFallbackBridge {
     private static Access access;
 
@@ -91,7 +91,7 @@ public final class DhFallbackBridge {
             farPlane = params.getField("farClipPlane");
             dhProjection = params.getField("dhProjectionMatrix");
             mcProjection = params.getField("mcProjectionMatrix");
-            var internalParams = Class.forName("com.seibel.distanthorizons.core.render.RenderParams");
+            var internalParams = Class.forName("com.seibel.distanthorizons.core.render.RenderParam");
             lightmap = internalParams.getField("lightmap");
             camera = internalParams.getField("exactCameraPosition");
             cameraX = camera.getType().getField("x");

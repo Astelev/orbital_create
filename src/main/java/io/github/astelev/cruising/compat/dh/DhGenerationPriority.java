@@ -23,7 +23,7 @@ public final class DhGenerationPriority {
             long pos = ((Number) entry.getKey()).longValue();
             return a.pair.newInstance(entry.getValue(), priority(a, pos, target, DhFlightState.travelMotion()));
         } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("DH 3.3.3 generation priority link failed", e);
+            throw new IllegalStateException("DH 3.4.1 generation priority link failed", e);
         }
     }
 

@@ -29,9 +29,10 @@ public abstract class LodQuadTreeMixin {
     }
 
     @Inject(method = "lambda$loadQueuedSections$0", at = @At("RETURN"), cancellable = true)
-    private static void cruising$forwardMeshes(@Coerce Object target,
+    private void cruising$forwardMeshes(boolean zooming, @Coerce Object zoom, @Coerce Object target,
             @Coerce Object a, @Coerce Object b,
             CallbackInfoReturnable<Integer> cir) {
+        if(zooming)return; // Preserve DH 3.4 zoom-target priority.
         cir.setReturnValue(DhGenerationPriority.compareSections(cir.getReturnValue(), target, a, b));
     }
 }

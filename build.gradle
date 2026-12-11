@@ -147,7 +147,7 @@ dependencies {
     }
 
     if (providers.gradleProperty('compatModsDir').isPresent()) localRuntime fileTree(dir: providers.gradleProperty('compatModsDir').get(), include: ['*.jar'])
-    compileOnly('maven.modrinth:distanthorizons:9w34y8ai') { transitive = false }
+    compileOnly('maven.modrinth:distanthorizons:BoqqUsRP') { transitive = false }
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'

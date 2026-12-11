@@ -156,9 +156,9 @@ public final class DhClientSmoke {
         var frontSection = constructor.newInstance(ahead, tree, levelField.get(tree), null);
         var backSection = constructor.newInstance(behind, tree, levelField.get(tree), null);
         try {
-            var meshes = tree.getClass().getDeclaredMethod("lambda$loadQueuedSections$0",block,sectionType,sectionType);
+            var meshes = tree.getClass().getDeclaredMethod("lambda$loadQueuedSections$0",boolean.class,Class.forName("com.seibel.distanthorizons.core.render.CameraZoom"),block,sectionType,sectionType);
             meshes.setAccessible(true);
-            require((Integer) meshes.invoke(null,target,frontSection,backSection) < 0, "Mesh queue did not prefer forward travel");
+            require((Integer) meshes.invoke(tree,false,Class.forName("com.seibel.distanthorizons.core.render.CameraZoom").getField("INSTANCE").get(null),target,frontSection,backSection) < 0, "Mesh queue did not prefer forward travel");
             io.github.astelev.cruising.compat.dh.DhGenerationPriority.beginSort();
             try {
                 DhFlightState.travelVelocity(-100,0);
@@ -177,7 +177,8 @@ public final class DhClientSmoke {
         var type=Class.forName("com.seibel.distanthorizons.core.dataObjects.render.ColumnRenderSource");
         var pos=Class.forName("com.seibel.distanthorizons.core.pos.DhSectionPos");
         long section=(Long)pos.getMethod("encode",byte.class,int.class,int.class).invoke(null,(byte)6,-1,-1);
-        var source=type.getMethod("createEmpty",long.class,int.class,int.class).invoke(null,section,1,-64);
+        var paramsField=Class.forName("com.seibel.distanthorizons.core.api.internal.ClientApi").getDeclaredField("RENDER_PARAMS");paramsField.setAccessible(true);var params=paramsField.get(null);var definition=params.getClass().getField("renderDefinition").get(params);
+        var source=type.getMethod("createEmpty",long.class,int.class,int.class,Class.forName("com.seibel.distanthorizons.api.interfaces.render.renderDef.AbstractDhApiRenderDefinition"),Class.forName("com.seibel.distanthorizons.core.enums.EDhDirection")).invoke(null,section,1,-64,definition,null);
         try {
             type.getMethod("markNotEmpty").invoke(source);
             var data=(it.unimi.dsi.fastutil.longs.LongArrayList)type.getField("renderDataContainer").get(source);
