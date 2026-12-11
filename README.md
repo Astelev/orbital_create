@@ -1,12 +1,18 @@
+Обновление 1.1.10: [поддержка Distant Horizons 3.4.1](docs/distant-horizons-341.md).
+
 # Aeronautics: Cruising Speed
+
+1.1.9: explicit gray palettes and absolute fallback heights for Around Planet lunar biomes. In integrated worlds, the Moon’s pure height field supplies exact fallback elevations without generating or loading chunks; remote clients retain palette estimates. Unsampled lunar cells use neutral gray instead of the configured terrestrial fallback color.
+
+1.1.8: height-flight tickets, passenger protection, DH adaptation and fallback sampling now support Around Planet’s Moon surface (`around_planet:moon`). Orbital cells remain exempt through Around Planet’s adapter.
 
 A standalone NeoForge mod for fast travel and distant terrain in Minecraft 1.21.1.
 Mod ID: `cruising`. Development target: **NeoForge 21.1.256**, Java 21.
 
-With **Distant Horizons 3.3.3**, Cruising Speed fills missing terrain with a cheap,
+With **Distant Horizons 3.4.1**, Cruising Speed fills missing terrain with a cheap,
 biome-colored surface. Static biome-height estimates, optional smoothing and
 closed boundary skirts provide a rough silhouette until real LODs are ready.
-It does not run the terrain generator to predict surface height. Ready DH and
+Ordinary biome fallback does not run the terrain generator to predict surface height. The supported Around Planet Moon generator is a height-field exception: its direct height query is chunk-free. Ready DH and
 Minecraft terrain takes over through a world-space ownership mask and depth.
 
 Optional DH adaptations use coarse detail during high flight, refine after
@@ -17,7 +23,12 @@ above the configured altitude, without Sable, Create or Aeronautics.
 **Sable 2.0.6** additionally enables the existing server/client high-altitude
 ship optimization with temporary air chunks. Connected sublevels, including swivel
 bearing assemblies, share passenger protection and use their lowest hull for
-altitude eligibility. Create, Aeronautics, AeroWorks and
+altitude eligibility. Occupied high assemblies now survive native holding-column
+retirement when temporary terrain unloads, without pinning those terrain chunks.
+[Unload fix and diagnostics](docs/occupied-holding-unload-116.md). Assemblies descending faster than 40 blocks/s resume real player chunks and native
+terrain tickets immediately, even above the altitude threshold. Slower descent
+remains eligible. The threshold is configurable; see
+[the descent speed limit](docs/descent-speed-117.md). Create, Aeronautics, AeroWorks and
 AeroUtils are not required. The mod registers no blocks, items or creative tabs.
 
 ## Configuration
@@ -71,13 +82,34 @@ See [DH behavior and rendering](docs/distant-horizons-flight.md) and
 ./gradlew runGameTestServer
 ```
 
-Output: `build/libs/cruising-1.0.0.jar`.
+Output: `build/libs/cruising-1.1.10.jar`.
 Optional runtime checks:
 
 ```sh
-./gradlew -PdhJar=/absolute/path/DistantHorizons-3.3.3-1.21.1.jar runClient
-./gradlew -PintegrationRuntime -PdhJar=/absolute/path/DistantHorizons-3.3.3-1.21.1.jar runClient
+./gradlew -PdhJar=/absolute/path/DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar runClient
+./gradlew -PintegrationRuntime -PdhJar=/absolute/path/DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar runClient
 ```
 
 `integrationRuntime` adds the pinned Sable/Create/Aeronautics test dependencies;
 they are not bundled in the mod. Development smoke-test code is not in the JAR.
+
+Cruising 1.1.0 переносит прогрессивную генерацию DH из around_planet: грубое
+покрытие 8 → 4 → 2 → 1 без снижения детализации уже готовых LOD. Настройки
+`dhProgressive` находятся в `config/cruising-common.toml`. При совместном
+использовании обновите around_planet до 0.10.1, чтобы исключить двойную очередь.
+
+Диагностическая версия 1.1.1: [тест этапов генерации чанков](docs/chunk-generation-profile.md).
+Замеры включены по умолчанию; строки `[CRUISING-GEN-PROFILE]` показывают
+фазы DH, CPU рабочих потоков, освещение, чтение чанков и преобразование в LOD.
+
+1.1.2-diagnostic сохраняет качество готовых LOD, но возвращает ограничение
+новой подробной генерации при быстром высотном полёте. `[CRUISING-FLIGHT]`
+показывает условия высотного режима и реальные/пропущенные билеты земли.
+
+1.1.3-diagnostic исправляет отключение высотного режима при управлении посохом
+или его фиксации: мировой конец управляющего шарнира больше не считается
+неизвестным физическим телом. [Причина и проверки](docs/flight-world-frame-113.md).
+
+1.1.4-diagnostic исправляет остановку грубого покрытия при 128 отложенных
+уточнениях и очищает потерявшие потребителей ожидающие стадии.
+[Устройство очереди и ограничения](docs/dh-preview-reserve-114.md).

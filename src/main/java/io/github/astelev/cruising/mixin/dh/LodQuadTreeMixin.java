@@ -1,7 +1,5 @@
 package io.github.astelev.cruising.mixin.dh;
 
-import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-import io.github.astelev.cruising.compat.dh.DhFlightState;
 import io.github.astelev.cruising.compat.dh.DhGenerationPriority;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Coerce;
@@ -14,11 +12,6 @@ import org.spongepowered.asm.mixin.injection.At;
 @Pseudo
 @Mixin(targets = "com.seibel.distanthorizons.core.render.QuadTree.LodQuadTree", remap = false)
 public abstract class LodQuadTreeMixin {
-    @ModifyReturnValue(method = "calcDetailLevelFromDistance(DB)B", at = @At("RETURN"))
-    private byte cruising$coarseFlightDetail(byte original) {
-        return DhFlightState.applyDetailFloor(original);
-    }
-
     @Inject(method = {"loadQueuedSections", "startQueuedRetrievalTasks"}, at = @At("HEAD"))
     private void cruising$snapshotTravel(CallbackInfo ci) {
         DhGenerationPriority.beginSort();
@@ -36,9 +29,10 @@ public abstract class LodQuadTreeMixin {
     }
 
     @Inject(method = "lambda$loadQueuedSections$0", at = @At("RETURN"), cancellable = true)
-    private static void cruising$forwardMeshes(@Coerce Object target,
+    private void cruising$forwardMeshes(boolean zooming, @Coerce Object zoom, @Coerce Object target,
             @Coerce Object a, @Coerce Object b,
             CallbackInfoReturnable<Integer> cir) {
+        if(zooming)return; // Preserve DH 3.4 zoom-target priority.
         cir.setReturnValue(DhGenerationPriority.compareSections(cir.getReturnValue(), target, a, b));
     }
 }

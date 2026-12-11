@@ -40,7 +40,7 @@ public abstract class PhysicsChunkTicketManagerMixin {
         var live = ShipGeometry.currentBounds(ship);
         if (live != null && ship.getLevel() instanceof ServerLevel level
                 && HighAltitudePolicy.maySkipTerrainTicket(FlightConfig.ENABLED.getAsBoolean(),
-                level.dimension().equals(Level.OVERWORLD), false, ConnectedFlightAssembly.currentMinY(ship),
+                io.github.astelev.cruising.flight.FlightDimensions.supports(level), false, ConnectedFlightAssembly.currentMinY(ship),
                 level.getMaxBuildHeight(), FlightConfig.MIN_ALTITUDE.getAsInt())) {
             // Cached low-altitude bounds after a rapid ascent must not request
             // terrain collision sections for a ship already above the world.
@@ -54,7 +54,7 @@ public abstract class PhysicsChunkTicketManagerMixin {
     private List<ServerPlayer> cruising$recognizeLivePassengers(ServerLevel level, Predicate<? super ServerPlayer> predicate,
                                                                 Operation<List<ServerPlayer>> original,
                                                                 @Local ServerSubLevel ship) {
-        if (FlightConfig.ENABLED.getAsBoolean() && level.dimension().equals(Level.OVERWORLD)
+        if (FlightConfig.ENABLED.getAsBoolean() && io.github.astelev.cruising.flight.FlightDimensions.supports(level)
                 && (ConnectedFlightAssembly.connected(ship) || HighAltitudePolicy.maySkipTerrainTicket(true,true,false,
                     ConnectedFlightAssembly.currentMinY(ship),level.getMaxBuildHeight(),FlightConfig.MIN_ALTITUDE.getAsInt()))) {
             // Keep Sable's cannot-unload-with-players decision intact when its
@@ -79,7 +79,7 @@ public abstract class PhysicsChunkTicketManagerMixin {
     private boolean cruising$inheritNativeForceLoad(java.util.Collection<?> forced,Object candidate,Operation<Boolean> original) {
         if(original.call(forced,candidate))return true;
         return candidate instanceof ServerSubLevel ship && FlightConfig.ENABLED.getAsBoolean()
-                && ship.getLevel().dimension().equals(Level.OVERWORLD) && ConnectedFlightAssembly.forceLoaded(ship,forced);
+                && io.github.astelev.cruising.flight.FlightDimensions.supports(ship.getLevel()) && ConnectedFlightAssembly.forceLoaded(ship,forced);
     }
 
     @Inject(method = "inhabitChunk", at = @At("HEAD"), cancellable = true)
@@ -95,14 +95,17 @@ public abstract class PhysicsChunkTicketManagerMixin {
             return;
         }
 
-        if (HighAltitudePolicy.maySkipTerrainTicket(
+        if (ConnectedFlightAssembly.notDescending(ship) && HighAltitudePolicy.maySkipTerrainTicket(
                 FlightConfig.ENABLED.getAsBoolean(),
-                level.dimension().equals(Level.OVERWORLD),
+                io.github.astelev.cruising.flight.FlightDimensions.supports(level),
                 container.inBounds(x, z),
                 ConnectedFlightAssembly.currentMinY(ship),
                 level.getMaxBuildHeight(),
                 FlightConfig.MIN_ALTITUDE.getAsInt())) {
+            io.github.astelev.cruising.flight.FlightHooks.noteShipTicket(true);
             ci.cancel();
+        } else {
+            if(!container.inBounds(x,z))io.github.astelev.cruising.flight.FlightHooks.noteShipTicket(false);
         }
     }
 }

@@ -27,7 +27,8 @@ public final class DhClientSmoke {
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
-        if (finished) return;
+        if(Boolean.getBoolean("cruising.flightCoreSmoke")){FlightCoreSmoke.bootstrap();return;}
+        if (finished || Boolean.getBoolean("cruising.progressiveSmoke")) return;
         var mc = Minecraft.getInstance();
         ticks++;
         if (ticks > 2400) throw new AssertionError("CRUISING_SPEED_DH_SMOKE: timeout waiting for the test world");
@@ -63,7 +64,7 @@ public final class DhClientSmoke {
             byte original = (Byte) detail.invoke(tree, 1.0, (byte) 0);
             if (original >= 4) return; // Wait for the first quadtree tick.
             DhFlightState.publish(true, 4);
-            require((Byte) detail.invoke(tree, 1.0, (byte) 0) == 4, "Coarse floor did not apply to real DH quadtree");
+            require((Byte) detail.invoke(tree, 1.0, (byte) 0) == original, "Flight downgraded ready DH terrain");
             DhFlightState.publish(false, 0);
             require((Byte) detail.invoke(tree, 1.0, (byte) 0) == original, "Original detail did not return on exit");
 
@@ -155,9 +156,9 @@ public final class DhClientSmoke {
         var frontSection = constructor.newInstance(ahead, tree, levelField.get(tree), null);
         var backSection = constructor.newInstance(behind, tree, levelField.get(tree), null);
         try {
-            var meshes = tree.getClass().getDeclaredMethod("lambda$loadQueuedSections$0",block,sectionType,sectionType);
+            var meshes = tree.getClass().getDeclaredMethod("lambda$loadQueuedSections$0",boolean.class,Class.forName("com.seibel.distanthorizons.core.render.CameraZoom"),block,sectionType,sectionType);
             meshes.setAccessible(true);
-            require((Integer) meshes.invoke(null,target,frontSection,backSection) < 0, "Mesh queue did not prefer forward travel");
+            require((Integer) meshes.invoke(tree,false,Class.forName("com.seibel.distanthorizons.core.render.CameraZoom").getField("INSTANCE").get(null),target,frontSection,backSection) < 0, "Mesh queue did not prefer forward travel");
             io.github.astelev.cruising.compat.dh.DhGenerationPriority.beginSort();
             try {
                 DhFlightState.travelVelocity(-100,0);
@@ -176,7 +177,8 @@ public final class DhClientSmoke {
         var type=Class.forName("com.seibel.distanthorizons.core.dataObjects.render.ColumnRenderSource");
         var pos=Class.forName("com.seibel.distanthorizons.core.pos.DhSectionPos");
         long section=(Long)pos.getMethod("encode",byte.class,int.class,int.class).invoke(null,(byte)6,-1,-1);
-        var source=type.getMethod("createEmpty",long.class,int.class,int.class).invoke(null,section,1,-64);
+        var paramsField=Class.forName("com.seibel.distanthorizons.core.api.internal.ClientApi").getDeclaredField("RENDER_PARAMS");paramsField.setAccessible(true);var params=paramsField.get(null);var definition=params.getClass().getField("renderDefinition").get(params);
+        var source=type.getMethod("createEmpty",long.class,int.class,int.class,Class.forName("com.seibel.distanthorizons.api.interfaces.render.renderDef.AbstractDhApiRenderDefinition"),Class.forName("com.seibel.distanthorizons.core.enums.EDhDirection")).invoke(null,section,1,-64,definition,null);
         try {
             type.getMethod("markNotEmpty").invoke(source);
             var data=(it.unimi.dsi.fastutil.longs.LongArrayList)type.getField("renderDataContainer").get(source);

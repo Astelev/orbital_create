@@ -10,7 +10,7 @@ import org.joml.Matrix4f;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
-/** Lazily linked to the optional DH 3.3.3 classes; never loads them without DH. */
+/** Lazily linked to the optional DH 3.4.1 classes; never loads them without DH. */
 public final class DhFallbackBridge {
     private static Access access;
 
@@ -51,6 +51,7 @@ public final class DhFallbackBridge {
     }
 
     public static int biomeColor(Holder<Biome> holder, int x, int z) {
+        int lunar=LunarBiomePalette.color(holder.unwrapKey().map(k->k.location().toString()).orElse(null));if(lunar>=0)return lunar;
         var biome = holder.value();
         if (holder.is(Biomes.DESERT) || holder.is(BiomeTags.IS_BEACH))
             return holder.is(Biomes.STONY_SHORE) ? 0x858585 : 0xd9c58c;
@@ -60,6 +61,7 @@ public final class DhFallbackBridge {
     }
 
     public static int biomeHeightOffset(Holder<Biome> biome, int seaLevel, int baseHeight) {
+        int lunar=LunarBiomePalette.height(biome.unwrapKey().map(k->k.location().toString()).orElse(null));if(lunar>=0)return lunar-baseHeight;
         if (waterSurface(biome))
             return BiomeSurfaceHeights.seaOffset(seaLevel,baseHeight);
         return BiomeSurfaceHeights.offset(biome.unwrapKey().map(key -> key.location().toString()).orElse(null),
@@ -89,7 +91,7 @@ public final class DhFallbackBridge {
             farPlane = params.getField("farClipPlane");
             dhProjection = params.getField("dhProjectionMatrix");
             mcProjection = params.getField("mcProjectionMatrix");
-            var internalParams = Class.forName("com.seibel.distanthorizons.core.render.RenderParams");
+            var internalParams = Class.forName("com.seibel.distanthorizons.core.render.RenderParam");
             lightmap = internalParams.getField("lightmap");
             camera = internalParams.getField("exactCameraPosition");
             cameraX = camera.getType().getField("x");
