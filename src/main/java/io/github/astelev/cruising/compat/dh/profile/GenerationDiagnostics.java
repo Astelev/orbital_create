@@ -245,6 +245,12 @@ public final class GenerationDiagnostics {
 
   private static void runtimeSnapshot() {
     var lines = new ArrayList<String>();
+    lines.add(
+        "[CRUISING-GEN-DIAG] cruising.dhChunkUpdates.avoidIdlePolling="
+            + (!io.github.astelev.cruising.compat.dh.progressive.ProgressiveConfig.SPEC.isLoaded()
+                || io.github.astelev.cruising.compat.dh.progressive.ProgressiveConfig
+                    .CHUNK_UPDATE_IDLE_WAIT
+                    .getAsBoolean()));
     DESCRIPTIONS.stream().sorted().forEach(d -> lines.add("[CRUISING-GEN-DIAG] " + d));
     var rt = Runtime.getRuntime();
     long count = 0, time = 0;

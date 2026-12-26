@@ -25,7 +25,8 @@
     "dh.GenerationTaskProfileMixin",
     "dh.GenerationRoughPartsProfileMixin",
     "dh.GenerationMaterialProfileMixin",
-    "dh.GenerationHeightFinderProfileMixin"
+    "dh.GenerationHeightFinderProfileMixin",
+    "dh.ChunkUpdateIdleWaitMixin"
   ],
   "client": [
     "ClientChunkCacheMixin",
