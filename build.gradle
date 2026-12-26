@@ -193,6 +193,7 @@ if (providers.gradleProperty('dhClientSmoke').isPresent()) {
         if (providers.gradleProperty('smokeRunDir').isPresent()) gameDirectory=project.file(providers.gradleProperty('smokeRunDir').get())
         if (providers.gradleProperty('dh350Smoke').isPresent()) { jvmArguments.add('-Dcruising.dh350Smoke=true'); logLevel = org.slf4j.event.Level.INFO }
         if (providers.gradleProperty('chunkUpdateIdleSmoke').isPresent()) { jvmArguments.add('-Dcruising.chunkUpdateIdleSmoke=true'); logLevel = org.slf4j.event.Level.INFO }
+        if (providers.gradleProperty('tectonicCavelessSmoke').isPresent()) { jvmArguments.add('-Dcruising.tectonicCavelessSmoke=true'); logLevel = org.slf4j.event.Level.INFO }
         if (providers.gradleProperty('generationProfileSmoke').isPresent()) { jvmArguments.add('-Dcruising.generationProfileSmoke=true'); logLevel = org.slf4j.event.Level.INFO }
         if (providers.gradleProperty('dh350RenderOnly').isPresent()) jvmArguments.add('-Dcruising.dh350RenderOnly=true')
         programArguments.addAll('--quickPlaySingleplayer', providers.gradleProperty('quickPlayWorld').getOrElse('CruisingSpeed-DH-Smoke'))

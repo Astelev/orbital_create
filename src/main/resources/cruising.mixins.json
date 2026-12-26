@@ -26,7 +26,8 @@
     "dh.GenerationRoughPartsProfileMixin",
     "dh.GenerationMaterialProfileMixin",
     "dh.GenerationHeightFinderProfileMixin",
-    "dh.ChunkUpdateIdleWaitMixin"
+    "dh.ChunkUpdateIdleWaitMixin",
+    "dh.TectonicCavelessDensityMixin"
   ],
   "client": [
     "ClientChunkCacheMixin",
