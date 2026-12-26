@@ -1,3 +1,5 @@
+Обновление 1.1.12: [специальная диагностическая сборка DH 3.5, подробные подэтапы и JFR](generation-diagnostics.md). Новые строки общей задержки называются `async.request.detail_N`, чтобы не путать detail 0 с обязательной полной генерацией чанков. Ниже сохранён отчёт прежней версии.
+
 # Chunk generation phase profile (Cruising 1.1.1-diagnostic)
 
 Diagnostic build for DH 3.3.3 / Minecraft 1.21.1 NeoForge. Existing progressive

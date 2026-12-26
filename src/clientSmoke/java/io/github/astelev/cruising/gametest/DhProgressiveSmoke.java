@@ -25,7 +25,7 @@ import java.lang.reflect.Proxy;
 public final class DhProgressiveSmoke {
     private static int ticks;
     @net.neoforged.bus.api.SubscribeEvent public static void tick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
-        if(Boolean.getBoolean("cruising.dh350Smoke"))return;
+        if(Boolean.getBoolean("cruising.dh350Smoke") || Boolean.getBoolean("cruising.generationProfileSmoke"))return;
         if(Boolean.getBoolean("cruising.flightCoreSmoke"))return;
         if(!Boolean.getBoolean("cruising.progressiveSmoke"))return;
         var mc=Minecraft.getInstance();

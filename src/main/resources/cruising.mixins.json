@@ -21,7 +21,11 @@
     "dh.GenerationLightProfileMixin",
     "dh.GenerationRoughProfileMixin",
     "dh.GenerationQueueProfileMixin",
-    "dh.GenerationWorkerProfileMixin"
+    "dh.GenerationWorkerProfileMixin",
+    "dh.GenerationTaskProfileMixin",
+    "dh.GenerationRoughPartsProfileMixin",
+    "dh.GenerationMaterialProfileMixin",
+    "dh.GenerationHeightFinderProfileMixin"
   ],
   "client": [
     "ClientChunkCacheMixin",
@@ -34,5 +38,6 @@
   ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "plugin": "io.github.astelev.cruising.compat.dh.profile.DiagnosticMixinPlugin"
 }

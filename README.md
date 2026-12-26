@@ -1,3 +1,5 @@
+Диагностическая сборка 1.1.12: [тайминги этапов DH, очереди и ограниченная запись JFR](docs/generation-diagnostics.md).
+
 Обновление 1.1.11: [Distant Horizons 3.5.0, штатная генерация и сохранение приоритетов покрытия](docs/distant-horizons-350.md).
 
 Обновление 1.1.10: [поддержка Distant Horizons 3.4.1](docs/distant-horizons-341.md).
@@ -84,7 +86,7 @@ See [DH behavior and rendering](docs/distant-horizons-flight.md) and
 ./gradlew runGameTestServer
 ```
 
-Output: `build/libs/cruising-1.1.11.jar`.
+Output: `build/libs/cruising-1.1.12.jar`. Diagnostic variant: `./gradlew -PgenerationDiagnostics jar` → `build/libs/cruising-1.1.12-diagnostic.jar`.
 Optional runtime checks:
 
 ```sh

@@ -10,5 +10,5 @@ public abstract class GenerationRoughProfileMixin {
     @WrapMethod(method="generateSurface") private void cruising$rough(int cx,int cz,int x,int z,byte detail,
         com.seibel.distanthorizons.api.objects.data.IDhApiFullDataSource source,
         com.seibel.distanthorizons.api.enums.worldGeneration.EDhApiDistantGeneratorMode mode,
-        java.util.function.Consumer<?> consumer,Operation<Void> original){try(var s=GenerationProfile.enter("dh.rough_surface.detail_"+detail)){original.call(cx,cz,x,z,detail,source,mode,consumer);}}
+        java.util.function.Consumer<?> consumer,Operation<Void> original){try(var s=GenerationProfile.enter("dh.rough_surface.detail_"+detail);var columns=GenerationProfile.columns(detail)){original.call(cx,cz,x,z,detail,source,mode,consumer);}}
 }

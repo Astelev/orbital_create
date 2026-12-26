@@ -14,7 +14,7 @@ tasks.named('wrapper', Wrapper).configure {
     distributionType = Wrapper.DistributionType.BIN
 }
 
-version = mod_version
+version = providers.gradleProperty('generationDiagnostics').isPresent() ? "${mod_version}-diagnostic" : mod_version
 group = mod_group_id
 
 sourceSets.main.resources {
@@ -192,6 +192,7 @@ if (providers.gradleProperty('dhClientSmoke').isPresent()) {
     neoForge.runs.named('client') {
         if (providers.gradleProperty('smokeRunDir').isPresent()) gameDirectory=project.file(providers.gradleProperty('smokeRunDir').get())
         if (providers.gradleProperty('dh350Smoke').isPresent()) { jvmArguments.add('-Dcruising.dh350Smoke=true'); logLevel = org.slf4j.event.Level.INFO }
+        if (providers.gradleProperty('generationProfileSmoke').isPresent()) { jvmArguments.add('-Dcruising.generationProfileSmoke=true'); logLevel = org.slf4j.event.Level.INFO }
         if (providers.gradleProperty('dh350RenderOnly').isPresent()) jvmArguments.add('-Dcruising.dh350RenderOnly=true')
         programArguments.addAll('--quickPlaySingleplayer', providers.gradleProperty('quickPlayWorld').getOrElse('CruisingSpeed-DH-Smoke'))
         jvmArguments.add('-Xmx4G')
@@ -212,7 +213,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             mod_id                 : mod_id,
             mod_name               : mod_name,
             mod_license            : mod_license,
-            mod_version            : mod_version,
+            mod_version            : project.version,
     ]
     inputs.properties replaceProperties
     expand replaceProperties
@@ -249,4 +250,23 @@ idea {
         downloadSources = true
         downloadJavadoc = true
     }
+}
+
+// Opt-in diagnostic artifact. The marker overrides saved profiling=false without editing user configs.
+if (providers.gradleProperty('generationDiagnostics').isPresent()) {
+    def diagnosticResources = tasks.register('generationDiagnosticResources') {
+        def output = layout.buildDirectory.dir('generated/generationDiagnosticResources')
+        outputs.dir(output)
+        doLast {
+            def marker = output.get().file('cruising-generation-diagnostic').asFile
+            marker.parentFile.mkdirs()
+            marker.text = 'Automatic bounded world-generation diagnostics; see docs/generation-diagnostics.md\n'
+        }
+    }
+    sourceSets.main.resources.srcDir(diagnosticResources)
+}
+
+// ProcessResources is a Copy task: remove the marker before switching artifact variants.
+tasks.named('processResources') {
+    doFirst { delete layout.buildDirectory.file('resources/main/cruising-generation-diagnostic') }
 }
