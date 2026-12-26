@@ -1,8 +1,10 @@
+Обновление 1.1.15 возвращает [приоритет грубого покрытия при быстром полёте в очереди DH 3.5](docs/distant-horizons-flight.md).
+
 Обновление 1.1.14: [быстрый поиск поверхности Tectonic в Distant Horizons 3.5](docs/tectonic-dh-caveless.md).
 
 Обновление 1.1.13: [ожидание фоновой очереди обновлений DH без активного опроса](docs/dh-chunk-update-idle.md).
 
-Диагностический вариант 1.1.14: [тайминги этапов DH, очереди и ограниченная запись JFR](docs/generation-diagnostics.md).
+Для версии 1.1.15 доступна [диагностическая сборка с таймингами этапов DH, очередей и записью JFR](docs/generation-diagnostics.md).
 
 Обновление 1.1.11: [Distant Horizons 3.5.0, штатная генерация и сохранение приоритетов покрытия](docs/distant-horizons-350.md).
 
@@ -23,10 +25,10 @@ closed boundary skirts provide a rough silhouette until real LODs are ready.
 Ordinary biome fallback does not run the terrain generator to predict surface height. The supported Around Planet Moon generator is a height-field exception: its direct height query is chunk-free. Ready DH and
 Minecraft terrain takes over through a world-space ownership mask and depth.
 
-Optional DH adaptations use coarse detail during high flight, refine after
-slowing down, and combine distance with camera-travel direction for waiting
-LOD generation/retrieval/mesh tasks. They also support creative/elytra cameras
-above the configured altitude, without Sable, Create or Aeronautics.
+During fast travel in singleplayer, Cruising prioritizes coarse surface coverage
+in the native DH 3.5 queue at any altitude. Spare capacity can refine nearby LODs
+in flight. After slowing down, normal distance priorities resume. Ready terrain
+keeps its existing detail. The camera controls work without Sable, Create or Aeronautics.
 
 **Sable 2.0.6** additionally enables the existing server/client high-altitude
 ship optimization with temporary air chunks. Connected sublevels, including swivel
@@ -49,6 +51,10 @@ The client file is `config/cruising-client.toml`, section `distantHorizonsFlight
 | `enabled` | `true` | Master switch for client DH integration and the biome surface |
 | `modifyDistantHorizonsBehavior` | `true` | Allow detail changes, motion-pause bypass and queue priority changes |
 | `adaptAboveY` | `356` | Activate DH flight adaptations above this camera Y, independently of Sable |
+| `fastSpeed` | `20.0` | Camera speed in blocks/s for surface priority at any altitude |
+| `coarseDetail` | `4` | Preferred cell exponent, 4 gives a 16-block sampling interval where supported |
+| `quietSeconds` | `5` | Seconds below the speed threshold before ordinary priorities resume |
+| `refineSeconds` | `10` | Step interval for the opt-in legacy scheduler only |
 | `fallbackPlane` | `true` | Show the independent biome-based distant surface |
 | `smoothFallbackTerrain` | `true` | Smooth height transitions; disabling retains closed stepped cells |
 | `fallbackBiomeHeights` | `true` | Use static biome-height estimates; disabling gives a flat surface |
@@ -90,7 +96,7 @@ See [DH behavior and rendering](docs/distant-horizons-flight.md) and
 ./gradlew runGameTestServer
 ```
 
-Output: `build/libs/cruising-1.1.14.jar`. Diagnostic variant: `./gradlew -PgenerationDiagnostics jar` → `build/libs/cruising-1.1.14-diagnostic.jar`.
+The regular build produces `build/libs/cruising-1.1.15.jar`. Use `./gradlew -PgenerationDiagnostics jar` to build `build/libs/cruising-1.1.15-diagnostic.jar`.
 Optional runtime checks:
 
 ```sh

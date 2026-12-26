@@ -9,6 +9,7 @@ import com.seibel.distanthorizons.core.level.IDhServerLevel;
 import com.seibel.distanthorizons.core.dataObjects.fullData.sources.FullDataSourceV2;
 import com.seibel.distanthorizons.core.pos.DhSectionPos;
 import io.github.astelev.cruising.CruisingSpeed;
+import io.github.astelev.cruising.compat.dh.DhFlightState;
 import io.github.astelev.cruising.compat.dh.progressive.ProgressiveConfig;
 import net.minecraft.client.Minecraft;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -30,15 +31,34 @@ public final class Dh350ClientSmoke {
    player.setGameMode(net.minecraft.world.level.GameType.CREATIVE);player.setHealth(20);player.getAbilities().flying=true;player.onUpdateAbilities();
    player.teleportTo(server.overworld(),0,202,0,0,55);player.setNoGravity(true);server.overworld().setDayTime(6000);
   });return;}
+  if(phase==2 && !DhFlightState.bypassMotionPause()){
+   phase=3;
+   var server=mc.getSingleplayerServer();
+   server.execute(()->server.getPlayerList().getPlayers().getFirst().teleportTo(server.overworld(),96,202,0,0,55));
+   return;
+  }
+  if(phase==3 && mc.player.getX()>80 && DhFlightState.minimumDetail()>0){
+   CruisingSpeed.LOGGER.info("DH350_FLIGHT_CAMERA entering at Y={}, detail={}",mc.player.getY(),DhFlightState.minimumDetail());
+   phase=4;return;
+  }
+  if(phase==4 && !DhFlightState.bypassMotionPause()){
+   CruisingSpeed.LOGGER.info("DH350_FLIGHT_CAMERA PASS low altitude movement and quiet recovery");
+   mc.stop();phase=5;return;
+  }
   if(ticks<100||Math.abs(mc.player.getX())>16||Math.abs(mc.player.getZ())>16)return;
   if(phase==0){
    if(ProgressiveConfig.enabled())throw new AssertionError("Legacy staging enabled by default on DH350");
    var world=SharedApi.getAbstractDhWorld().getLevel(ServerLevelWrapper_neoforge.getWrapper(mc.getSingleplayerServer().overworld()));
    if(!(world instanceof com.seibel.distanthorizons.core.level.DhClientServerLevel combined)
        || combined.clientside.ClientRenderStateRef.get()==null) return;
+   if(Boolean.getBoolean("cruising.flightCoverageSmoke")){
+    FlightCoverageSmoke.run(combined);
+    phase=2;return;
+   }
    // Transform and exercise queue/provider mixins after the real render tree exists.
    if(!Boolean.getBoolean("cruising.dh350RenderOnly"))DhProgressiveSmoke.run(mc);
    ProgressiveConfig.LEGACY.set(false);
+   if(!Boolean.getBoolean("cruising.dh350RenderOnly"))FlightCoverageSmoke.run(combined);
    var method=DhClientSmoke.class.getDeclaredMethod("verifyGenerationPriority",Object.class);method.setAccessible(true);
    var definition=com.seibel.distanthorizons.coreapi.DependencyInjection.OverrideInjector.INSTANCE.get(com.seibel.distanthorizons.api.interfaces.render.renderDef.AbstractDhApiRenderDefinition.class);
    var format=definition.getTerrainVertexFormat();
@@ -66,7 +86,7 @@ public final class Dh350ClientSmoke {
    CruisingSpeed.LOGGER.info("DH350_RENDER_BUFFERS uploaded={} canonicalPosition={}",uploaded,mc.player.position());
    net.minecraft.client.Screenshot.grab(mc.gameDirectory,"dh350-render.png",mc.getMainRenderTarget(),m->{});
    CruisingSpeed.LOGGER.info("DH350_CLIENT_PASS native default; legacy explicit opt-in; zoom/reload/root mesh priorities preserved; actual surface benchmark; native GPU rendering");
-   mc.stop();phase=2;
+   mc.stop();phase=5;
   }
  }
  private static void verifyNativeMeshGroups(com.seibel.distanthorizons.core.render.QuadTree.LodQuadTree tree,com.seibel.distanthorizons.core.level.IDhClientLevel level)throws Exception{

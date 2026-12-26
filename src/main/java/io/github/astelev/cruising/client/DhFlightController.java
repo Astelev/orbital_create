@@ -4,6 +4,10 @@ import io.github.astelev.cruising.CruisingSpeed;
 import io.github.astelev.cruising.compat.dh.DhFlightConfig;
 import io.github.astelev.cruising.compat.dh.DhFlightState;
 import io.github.astelev.cruising.compat.dh.FallbackBiomeColors;
+import io.github.astelev.cruising.compat.dh.FlightLodPolicy;
+import io.github.astelev.cruising.compat.dh.FlightMotionSampler;
+import io.github.astelev.cruising.compat.dh.progressive.ProgressiveConfig;
+import io.github.astelev.cruising.flight.FlightDimensions;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -17,44 +21,68 @@ import java.util.Locale;
 
 @EventBusSubscriber(modid = CruisingSpeed.MODID, value = Dist.CLIENT)
 public final class DhFlightController {
-    private static io.github.astelev.cruising.compat.dh.FlightLodPolicy generationPolicy;
-    private static String generationSettings;
-    private static final io.github.astelev.cruising.compat.dh.FlightMotionSampler motionSampler=new io.github.astelev.cruising.compat.dh.FlightMotionSampler();
+    private static FlightLodPolicy generationPolicy;
+    private static final FlightMotionSampler motionSampler = new FlightMotionSampler();
     private static long lastLogMillis;
     private static volatile boolean active;
-    private static double speed;
+    private static net.minecraft.client.multiplayer.ClientLevel sampledLevel;
 
     private DhFlightController() {}
 
     @SubscribeEvent
+    public static void onUnload(net.neoforged.neoforge.event.level.LevelEvent.Unload event) {
+        if (event.getLevel() == sampledLevel) {
+            sampledLevel = null;
+            active = false;
+            DhFlightState.publish(false, 0);
+        }
+    }
+
+    @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
         var mc = Minecraft.getInstance();
-        active = mc.level != null && mc.player != null && ModList.get().isLoaded("distanthorizons")
+        boolean eligible = mc.level != null && mc.player != null && mc.gameRenderer.getMainCamera().isInitialized()
+                && ModList.get().isLoaded("distanthorizons")
                 && DhFlightConfig.ENABLED.getAsBoolean() && DhFlightConfig.MODIFY_DH.getAsBoolean()
-                && io.github.astelev.cruising.flight.FlightDimensions.supports(mc.level)
-                && (ClientFlightView.isActive(mc.level) || mc.gameRenderer.getMainCamera().getPosition().y > DhFlightConfig.ADAPT_ABOVE_Y.getAsInt());
-        if (!active) {
-            DhFlightState.publish(false, 0);
-            motionSampler.reset();generationPolicy=null;
-            return;
+                && FlightDimensions.supports(mc.level);
+        if (!eligible || mc.level != sampledLevel) {
+            if (active) DhFlightState.publish(false, 0);
+            active = false;
+            sampledLevel = eligible ? mc.level : null;
+            motionSampler.reset();
+            generationPolicy = null;
+            if (!eligible) return;
         }
         long now = System.nanoTime() / 1_000_000L;
         var position = mc.gameRenderer.getMainCamera().getPosition();
-        var motion=motionSampler.sample(position.x,position.y,position.z,now);speed=motion.speed();
+        boolean high = ClientFlightView.isActive(mc.level) || position.y > DhFlightConfig.ADAPT_ABOVE_Y.getAsInt();
+        var motion = motionSampler.sample(position.x, position.y, position.z, now);
+        double speed = motion.speed();
+        int detail = DhFlightConfig.COARSE_DETAIL.getAsInt();
+        double threshold = DhFlightConfig.FAST_SPEED.get();
+        long quiet = DhFlightConfig.QUIET_SECONDS.getAsInt() * 1000L;
+        long interval = DhFlightConfig.REFINE_SECONDS.getAsInt() * 1000L;
+        if (generationPolicy == null || !generationPolicy.matches(detail, threshold, quiet, interval)) {
+            generationPolicy = new FlightLodPolicy(detail, threshold, quiet, interval);
+        }
+        int preferred = 0;
+        if (ProgressiveConfig.enabled()) {
+            preferred = Math.min(generationPolicy.sample(high, speed, now), ProgressiveConfig.INITIAL_DETAIL.getAsInt());
+        } else if (ProgressiveConfig.flightCoverage() && surfacePlan()) {
+            preferred = generationPolicy.coverageDetail(speed, now);
+        }
+        if (!high && preferred == 0) {
+            if (active) DhFlightState.publish(false, 0);
+            active = false;
+            return;
+        }
+        active = true;
         DhFlightState.travelVelocity(DhFlightConfig.FORWARD_PRIORITY.getAsBoolean()?motion.xVelocity():0,
                 DhFlightConfig.FORWARD_PRIORITY.getAsBoolean()?motion.zVelocity():0);
-        String config=DhFlightConfig.COARSE_DETAIL.getAsInt()+":"+DhFlightConfig.FAST_SPEED.get()+":"+DhFlightConfig.QUIET_SECONDS.getAsInt()+":"+DhFlightConfig.REFINE_SECONDS.getAsInt();
-        if(generationPolicy==null || !config.equals(generationSettings)) {
-            generationSettings=config;generationPolicy=new io.github.astelev.cruising.compat.dh.FlightLodPolicy(
-                    DhFlightConfig.COARSE_DETAIL.getAsInt(),DhFlightConfig.FAST_SPEED.get(),DhFlightConfig.QUIET_SECONDS.getAsInt()*1000L,DhFlightConfig.REFINE_SECONDS.getAsInt()*1000L);
-        }
-        int generationFloor=generationPolicy.sample(true,speed,now);
-        generationFloor=io.github.astelev.cruising.compat.dh.progressive.ProgressiveConfig.enabled()
-                ?Math.min(generationFloor,io.github.astelev.cruising.compat.dh.progressive.ProgressiveConfig.INITIAL_DETAIL.getAsInt()):0;
-        DhFlightState.publish(true,generationFloor);
+        DhFlightState.publish(true, preferred);
         if (DhFlightConfig.DIAGNOSTICS.getAsBoolean() && now - lastLogMillis >= 30_000) {
             lastLogMillis = now;
-            CruisingSpeed.LOGGER.info("Flight LOD: native render detail, new generation cell={} blocks, cameraSpeed={} blocks/s, DH generation gate={}, {}",
+            CruisingSpeed.LOGGER.info("Flight LOD: native render detail, preferred generation cell={} blocks, cameraSpeed={} blocks/s, DH generation gate={}, {}",
                     1 << DhFlightState.minimumDetail(), Math.round(speed), DhFlightState.recentGate(), serverTiming());
         }
     }
@@ -62,7 +90,7 @@ public final class DhFlightController {
     @SubscribeEvent
     public static void debugText(CustomizeGuiOverlayEvent.DebugText event) {
         if (active && DhFlightConfig.DIAGNOSTICS.getAsBoolean()) {
-            event.getLeft().add("CruisingSpeed LOD: native render; generation floor " + (1 << DhFlightState.minimumDetail())
+            event.getLeft().add("CruisingSpeed LOD: native render; preferred generation cell " + (1 << DhFlightState.minimumDetail())
                     + " blocks; DH gate " + DhFlightState.recentGate());
             event.getLeft().add("CruisingSpeed " + serverTiming());
             if (DhFlightConfig.FALLBACK_PLANE.getAsBoolean() && DhFlightConfig.FALLBACK_BIOMES.getAsBoolean()) {
@@ -70,6 +98,10 @@ public final class DhFlightController {
                         + FallbackBiomeColors.WIDTH * FallbackBiomeColors.WIDTH + " cells");
             }
         }
+    }
+
+    private static boolean surfacePlan() {
+        return com.seibel.distanthorizons.core.config.Config.Common.WorldGenerator.generatorPlan.get().surfaceGenEnabled;
     }
 
     private static String serverTiming() {

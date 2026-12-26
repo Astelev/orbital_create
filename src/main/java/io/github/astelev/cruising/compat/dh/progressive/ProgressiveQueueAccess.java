@@ -5,6 +5,7 @@ public interface ProgressiveQueueAccess {
     default void cruising$markPreview(long pos,boolean needed){}
     default void cruising$previewExecute(Runnable task){task.run();}
     default int cruising$previewWaiting(){return 0;}
+    default int cruising$flightDetail(){return 0;}
     boolean cruising$previewSupported();
     boolean cruising$previewAllowed(long pos);
     boolean cruising$previewNear(long pos,int radius);

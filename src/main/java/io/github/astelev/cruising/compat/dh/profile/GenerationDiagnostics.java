@@ -245,6 +245,10 @@ public final class GenerationDiagnostics {
 
   private static void runtimeSnapshot() {
     var lines = new ArrayList<String>();
+    lines.add("[CRUISING-GEN-DIAG] flight.preferredDetail="
+        + io.github.astelev.cruising.compat.dh.DhFlightState.minimumDetail()
+        + " bypassMotionPause=" + io.github.astelev.cruising.compat.dh.DhFlightState.bypassMotionPause()
+        + " gate=" + io.github.astelev.cruising.compat.dh.DhFlightState.recentGate());
     lines.add(
         "[CRUISING-GEN-DIAG] cruising.dhChunkUpdates.avoidIdlePolling="
             + (!io.github.astelev.cruising.compat.dh.progressive.ProgressiveConfig.SPEC.isLoaded()

@@ -192,6 +192,10 @@ if (providers.gradleProperty('dhClientSmoke').isPresent()) {
     neoForge.runs.named('client') {
         if (providers.gradleProperty('smokeRunDir').isPresent()) gameDirectory=project.file(providers.gradleProperty('smokeRunDir').get())
         if (providers.gradleProperty('dh350Smoke').isPresent()) { jvmArguments.add('-Dcruising.dh350Smoke=true'); logLevel = org.slf4j.event.Level.INFO }
+        if (providers.gradleProperty('flightCoverageSmoke').isPresent()) {
+            jvmArguments.addAll('-Dcruising.dh350Smoke=true', '-Dcruising.flightCoverageSmoke=true')
+            logLevel = org.slf4j.event.Level.INFO
+        }
         if (providers.gradleProperty('chunkUpdateIdleSmoke').isPresent()) { jvmArguments.add('-Dcruising.chunkUpdateIdleSmoke=true'); logLevel = org.slf4j.event.Level.INFO }
         if (providers.gradleProperty('tectonicCavelessSmoke').isPresent()) { jvmArguments.add('-Dcruising.tectonicCavelessSmoke=true'); logLevel = org.slf4j.event.Level.INFO }
         if (providers.gradleProperty('generationProfileSmoke').isPresent()) { jvmArguments.add('-Dcruising.generationProfileSmoke=true'); logLevel = org.slf4j.event.Level.INFO }

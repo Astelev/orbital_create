@@ -1,5 +1,18 @@
 package io.github.astelev.cruising.mixin.dh;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.seibel.distanthorizons.core.file.fullDatafile.GeneratedFullDataSourceProvider;
+import com.seibel.distanthorizons.core.file.fullDatafile.V2.FullDataSourceProviderV2;
+import com.seibel.distanthorizons.core.render.QuadTree.LodQuadTree;
+import io.github.astelev.cruising.compat.dh.progressive.FlightSurfaceRequests;
+import io.github.astelev.cruising.compat.dh.progressive.ProgressiveQueueAccess;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Set;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import io.github.astelev.cruising.compat.dh.DhGenerationPriority;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Coerce;
@@ -12,6 +25,26 @@ import org.spongepowered.asm.mixin.injection.At;
 @Pseudo
 @Mixin(targets = "com.seibel.distanthorizons.core.render.QuadTree.LodQuadTree", remap = false)
 public abstract class LodQuadTreeMixin {
+    @Shadow @Final private FullDataSourceProviderV2 fullDataSourceProvider;
+    @Shadow @Final private Set<Long> queuedGenerationPosSet;
+    @Unique private final FlightSurfaceRequests cruising$surfaces = new FlightSurfaceRequests();
+
+    @WrapOperation(method = "startQueuedRetrievalTasks", at = @At(value = "INVOKE",
+            target = "Ljava/util/ArrayList;sort(Ljava/util/Comparator;)V"))
+    private void cruising$preferFlightSurfaces(ArrayList<Long> positions, Comparator<Long> distance,
+            Operation<Void> original) {
+        if (com.seibel.distanthorizons.core.render.CameraZoom.INSTANCE.magnification <= 1
+                && fullDataSourceProvider instanceof GeneratedFullDataSourceProvider provider
+                && provider.worldGenQueueRef.get() instanceof ProgressiveQueueAccess queue) {
+            int detail = queue.cruising$flightDetail();
+            if (detail > 0) {
+                distance = cruising$surfaces.prioritize((LodQuadTree)(Object)this, provider, queue,
+                        detail, positions, queuedGenerationPosSet, distance);
+            }
+        }
+        original.call(positions, distance);
+    }
+
     @Inject(method = {"loadQueuedSections", "startQueuedRetrievalTasks"}, at = @At("HEAD"))
     private void cruising$snapshotTravel(CallbackInfo ci) {
         DhGenerationPriority.beginSort(com.seibel.distanthorizons.core.render.CameraZoom.INSTANCE.magnification <= 1);
@@ -20,6 +53,11 @@ public abstract class LodQuadTreeMixin {
     @Inject(method = {"loadQueuedSections", "startQueuedRetrievalTasks"}, at = @At("RETURN"))
     private void cruising$finishTravelSort(CallbackInfo ci) {
         DhGenerationPriority.endSort();
+    }
+
+    @Inject(method = "startQueuedRetrievalTasks", at = @At("RETURN"))
+    private void cruising$rememberAcceptedSurfaces(CallbackInfo ci) {
+        cruising$surfaces.afterAdmission(queuedGenerationPosSet);
     }
 
     @Inject(method = "lambda$startQueuedRetrievalTasks$0", at = @At("RETURN"), cancellable = true)

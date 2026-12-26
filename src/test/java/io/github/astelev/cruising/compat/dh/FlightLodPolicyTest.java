@@ -9,6 +9,26 @@ class FlightLodPolicyTest {
     }
 
     @Test
+    void nativeCoverageStartsOnSpeedAndReleasesAfterQuietDelay() {
+        var policy = policy();
+        assertEquals(0, policy.coverageDetail(0, 0));
+        assertEquals(0, policy.coverageDetail(19.9, 5000));
+        assertEquals(4, policy.coverageDetail(20, 6000));
+        assertEquals(4, policy.coverageDetail(0, 10999));
+        assertEquals(4, policy.coverageDetail(150, 11000));
+        assertEquals(4, policy.coverageDetail(5, 15999));
+        assertEquals(0, policy.coverageDetail(0, 16000));
+        assertEquals(0, policy.coverageDetail(Double.NaN, 16001));
+    }
+
+    @Test
+    void zeroQuietDelayDoesNotSuppressFastTravel() {
+        var policy = new FlightLodPolicy(3, 20, 0, 10000);
+        assertEquals(3, policy.coverageDetail(100, 1));
+        assertEquals(0, policy.coverageDetail(0, 1));
+    }
+
+    @Test
     void startsCoarseEvenWhenEnteringSkyModeStationary() {
         assertEquals(4, policy().sample(true, 0, 1000));
     }
