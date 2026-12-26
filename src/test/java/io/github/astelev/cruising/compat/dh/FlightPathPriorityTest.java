@@ -23,4 +23,13 @@ class FlightPathPriorityTest {
         DhFlightState.publish(false, 0);
         assertFalse(DhFlightState.travelMotion().moving());
     }
+    @Test void meshCenterDistanceRetainsPrecisionAndNearbyOrdering() {
+        var east=FlightPathPriority.velocity(100,0);
+        assertEquals(511.75,FlightPathPriority.distance(511.75,-511.75,0,east),1e-9);
+        assertTrue(FlightPathPriority.distance(1000.25,1000,0,east)<1000.25);
+        assertTrue(FlightPathPriority.distance(1000.25,-1000,0,east)>1000.25);
+        assertEquals(1000.25,FlightPathPriority.distance(1000.25,1000,0,FlightPathPriority.Motion.STILL),1e-9);
+        assertTrue(Double.isFinite(FlightPathPriority.distance(60_000_000d,60_000_000,0,east)));
+    }
+
 }

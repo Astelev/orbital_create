@@ -25,6 +25,7 @@ import java.lang.reflect.Proxy;
 public final class DhProgressiveSmoke {
     private static int ticks;
     @net.neoforged.bus.api.SubscribeEvent public static void tick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+        if(Boolean.getBoolean("cruising.dh350Smoke"))return;
         if(Boolean.getBoolean("cruising.flightCoreSmoke"))return;
         if(!Boolean.getBoolean("cruising.progressiveSmoke"))return;
         var mc=Minecraft.getInstance();
@@ -35,7 +36,7 @@ public final class DhProgressiveSmoke {
         var plan=Config.Common.WorldGenerator.generatorPlan.get();
         try {
             Config.Common.WorldGenerator.generatorPlan.set(EDhApiGeneratorPlan.SURFACE_THEN_CHUNKS);
-            ProgressiveConfig.ENABLED.set(true);ProgressiveConfig.INITIAL_DETAIL.set(3);
+            ProgressiveConfig.ENABLED.set(true);ProgressiveConfig.LEGACY.set(true);ProgressiveConfig.INITIAL_DETAIL.set(3);
             var level=SharedApi.getAbstractDhWorld().getLevel(ServerLevelWrapper_neoforge.getWrapper(mc.getSingleplayerServer().overworld()));
             if(Boolean.getBoolean("cruising.progressiveTerrainSmoke") || Boolean.getBoolean("cruising.profileSmoke"))verifyRealSurface((IDhServerLevel)level);
             verifyNativeDetail(level);verifyPreviewReserve(level);
@@ -51,6 +52,13 @@ public final class DhProgressiveSmoke {
             var directory=java.nio.file.Files.createTempDirectory("around-progressive-dh-").toFile();
             try(var provider=new GeneratedFullDataSourceProvider(level,level.getSaveStructure(),directory)) {
                 provider.worldGenQueueRef.set((IFullDataSourceRetrievalQueue)queue);
+                ProgressiveConfig.LEGACY.set(false);
+                long nativePos=DhSectionPos.encode((byte)6,2,3072);
+                var nativeRequest=provider.queuePositionForRetrieval(nativePos);
+                require(submitted.equals(java.util.List.of(nativePos)),"3.5 default queued legacy ancestors");
+                futures.get(nativePos).complete(DataSourceRetrievalResult.CreateSuccess(nativePos,FullDataSourceV2.createEmpty(nativePos)));
+                require(nativeRequest.isDone(),"Native default did not publish");
+                submitted.clear();ProgressiveConfig.LEGACY.set(true);
                 long fine=DhSectionPos.encode((byte)6,0,3072);
                 var request=provider.queuePositionForRetrieval(fine);
                 for(int detail=9;detail>=6;detail--) {
@@ -66,7 +74,7 @@ public final class DhProgressiveSmoke {
                 var bypass=provider.queuePositionForRetrieval(direct);
                 require(submitted.size()==before+1 && submitted.getLast()==direct,"Disabled progressive adapter still queued ancestors");
                 futures.get(direct).complete(DataSourceRetrievalResult.CreateSuccess(direct,FullDataSourceV2.createEmpty(direct)));
-                require(bypass.isDone(),"Native bypass did not complete");ProgressiveConfig.ENABLED.set(true);
+                require(bypass.isDone(),"Native bypass did not complete");ProgressiveConfig.ENABLED.set(true);ProgressiveConfig.LEGACY.set(true);
                 provider.worldGenQueueRef.set(null);
             }
             var generator=new DhWorldGenerator((IDhServerLevel)level) {

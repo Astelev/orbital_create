@@ -9,8 +9,9 @@ public final class DhGenerationPriority {
     private static Access access;
     private static final ThreadLocal<SortContext> SORT_MOTION = new ThreadLocal<>();
     private record SortContext(boolean enabled, FlightPathPriority.Motion motion) {}
-    public static void beginSort() {
-        SORT_MOTION.set(new SortContext(DhFlightState.bypassMotionPause() && DhFlightConfig.FORWARD_PRIORITY.getAsBoolean(),
+    public static void beginSort() { beginSort(true); }
+    public static void beginSort(boolean allowTravel) {
+        SORT_MOTION.set(new SortContext(allowTravel && DhFlightState.bypassMotionPause() && DhFlightConfig.FORWARD_PRIORITY.getAsBoolean(),
                 DhFlightState.travelMotion()));
     }
     public static void endSort() { SORT_MOTION.remove(); }
@@ -18,13 +19,23 @@ public final class DhGenerationPriority {
 
     public static Object rank(Object original, Object target, Map.Entry<?, ?> entry) {
         if (!DhFlightState.bypassMotionPause() || !DhFlightConfig.NEARBY_PRIORITY.getAsBoolean()) return original;
+        boolean legacy = io.github.astelev.cruising.compat.dh.progressive.ProgressiveConfig.enabled();
+        var motion = DhFlightState.travelMotion();
+        if (!legacy && (!DhFlightConfig.FORWARD_PRIORITY.getAsBoolean() || !motion.moving())) return original;
         try {
             var a = access();
-            long pos = ((Number) entry.getKey()).longValue();
-            return a.pair.newInstance(entry.getValue(), priority(a, pos, target, DhFlightState.travelMotion()));
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("DH 3.4.1 generation priority link failed", e);
-        }
+            long pos = ((Number)entry.getKey()).longValue();
+            if (legacy) return a.pair.newInstance(entry.getValue(),priority(a,pos,target,motion));
+            int edge = (Integer)a.distance.invoke(null,pos,target);
+            if (edge <= 512) return original;
+            int adjusted = FlightPathPriority.distance(edge,
+                (Integer)a.centerX.invoke(null,pos)-(double)a.targetX.getInt(target),
+                (Integer)a.centerZ.invoke(null,pos)-(double)a.targetZ.getInt(target),motion);
+            // Preserve DH's native coarse-section discount; only bias its existing score by travel.
+            int nativeRank = a.pairDistance.getInt(original);
+            int value = (int)Math.min(Integer.MAX_VALUE,Math.ceil(nativeRank * (adjusted/(double)edge)));
+            return value == nativeRank ? original : a.pair.newInstance(entry.getValue(),value);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException("DH 3.5.0 generation priority link failed",e); }
     }
 
     public static int compare(int original, Object target, long first, long second) {
@@ -37,6 +48,26 @@ public final class DhGenerationPriority {
             int result = Integer.compare(priority(a, first, target, motion), priority(a, second, target, motion));
             return result == 0 ? original : result;
         } catch (ReflectiveOperationException e) { throw new IllegalStateException("DH queue comparison link failed", e); }
+    }
+
+    /** Bias only distance terms; DH retains zoom, holes-before-reloads and root coverage ordering. */
+    public static int meshDistance(int original, long pos, Object target) {
+        var context = SORT_MOTION.get();
+        if (context == null || !context.enabled || !context.motion.moving() || original <= 512) return original;
+        try {
+            var a = access();
+            return FlightPathPriority.distance(original,
+                (Integer)a.centerX.invoke(null,pos) - (double)a.targetX.getInt(target),
+                (Integer)a.centerZ.invoke(null,pos) - (double)a.targetZ.getInt(target), context.motion);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException("DH mesh distance link failed",e); }
+    }
+    public static double meshDistance(double original, int x, int z, Object target) {
+        var context = SORT_MOTION.get();
+        if (context == null || !context.enabled || !context.motion.moving() || original <= 512) return original;
+        try {
+            var a = access();
+            return FlightPathPriority.distance(original, x - (double)a.targetX.getInt(target), z - (double)a.targetZ.getInt(target), context.motion);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException("DH mesh center link failed",e); }
     }
 
     public static int compareSections(int original, Object target, Object first, Object second) {
@@ -71,7 +102,7 @@ public final class DhGenerationPriority {
 
     private static final class Access {
         final Method distance, detail, centerX, centerZ;
-        final java.lang.reflect.Field targetX, targetZ, sectionPos;
+        final java.lang.reflect.Field targetX, targetZ, sectionPos, pairDistance;
         final Constructor<?> pair;
         Access() throws ReflectiveOperationException {
             var pos = Class.forName("com.seibel.distanthorizons.core.pos.DhSectionPos");
@@ -87,6 +118,7 @@ public final class DhGenerationPriority {
             pair = Class.forName("com.seibel.distanthorizons.core.generation.queues.WorldGenerationQueue$TaskDistancePair")
                     .getDeclaredConstructor(Class.forName("com.seibel.distanthorizons.core.generation.tasks.DataSourceRetrievalTask"), int.class);
             pair.setAccessible(true);
+            pairDistance=pair.getDeclaringClass().getDeclaredField("dist");pairDistance.setAccessible(true);
         }
     }
 }

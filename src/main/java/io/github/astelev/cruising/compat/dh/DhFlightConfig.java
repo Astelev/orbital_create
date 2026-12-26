@@ -21,7 +21,7 @@ public final class DhFlightConfig {
     static {
         var builder = new ModConfigSpec.Builder();
         builder.push("distantHorizonsFlight");
-        ENABLED = builder.comment("Enable DH 3.4.1 integration. The biome surface also works near the ground; camera-height flight adaptations are separately configurable.",
+        ENABLED = builder.comment("Enable DH 3.5.0 integration. The biome surface also works near the ground; camera-height flight adaptations are separately configurable.",
                 "Allows generation during fast flight without disabling DH's server-load or queue safeguards.")
                 .translation("cruising.configuration.enabled").define("enabled", true);
         MODIFY_DH = builder.comment("Allow progressive generation, fast-motion pause bypass, and generation/retrieval/mesh priority changes. Existing render detail is preserved.",
@@ -51,7 +51,7 @@ public final class DhFlightConfig {
                 .translation("cruising.configuration.fallbackBrightness").defineInRange("fallbackBrightness", 0.55, 0.0, 1.0);
         FALLBACK_BIOMES = builder.comment("Sample surface biomes independently of DH terrain work in a bounded 64-block grid. No chunks are generated.")
                 .translation("cruising.configuration.fallbackBiomeColors").define("fallbackBiomeColors", true);
-        NEARBY_PRIORITY = builder.comment("During sky flight, rank waiting DH generation tasks by distance to their bounds, nearest first.")
+        NEARBY_PRIORITY = builder.comment("Enable generation prioritization during flight. Native 3.5 mode retains DH coarse-section ranking and biases travel only beyond 512 blocks. Legacy staging may use bounds-first ranking.")
                 .translation("cruising.configuration.nearbyGenerationPriority").define("nearbyGenerationPriority", true);
         FORWARD_PRIORITY = builder.comment("Prefer LOD generation, retrieval and mesh requests along camera travel; keep the nearest 512 blocks first.")
                 .translation("cruising.configuration.forwardGenerationPriority").define("forwardGenerationPriority", true);

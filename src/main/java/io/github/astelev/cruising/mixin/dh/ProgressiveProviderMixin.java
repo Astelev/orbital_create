@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicReference;
 @Pseudo
 @Mixin(targets="com.seibel.distanthorizons.core.file.fullDatafile.GeneratedFullDataSourceProvider",remap=false)
 public abstract class ProgressiveProviderMixin implements ProgressiveProviderAccess {
-    @Override public String cruising$progressiveDiagnostic(){var s=cruising$progressive;return s==null?"off preview="+cruising$coverage.pending():s.pending()+"/"+s.stages()+" preview="+cruising$coverage.pending();}
+    @Override public String cruising$progressiveDiagnostic(){var s=cruising$progressive;return s==null?(ProgressiveConfig.enabled()?"legacy-idle preview=":"native-3.5 preview=")+cruising$coverage.pending():s.pending()+"/"+s.stages()+" preview="+cruising$coverage.pending();}
     @Unique private final java.util.concurrent.atomic.AtomicBoolean cruising$previewScheduled=new java.util.concurrent.atomic.AtomicBoolean();
     @Unique private volatile long cruising$nextPreview;
     @Unique private final PreviewCoverageLane cruising$coverage=new PreviewCoverageLane();
@@ -36,6 +36,8 @@ public abstract class ProgressiveProviderMixin implements ProgressiveProviderAcc
             && worldGenQueueRef.get() instanceof ProgressiveQueueAccess queue && queue.cruising$previewSupported();}
     @WrapMethod(method="queuePositionForRetrieval")
     private CompletableFuture<DataSourceRetrievalResult> cruising$stages(Long pos,Operation<CompletableFuture<DataSourceRetrievalResult>> original) {
+        // Native 3.5 must not allocate tracking sets/callbacks for disabled legacy stages.
+        if(!ProgressiveConfig.enabled())return original.call(pos);
         if(cruising$previewPass.get())return original.call(pos);
         int detail=DhSectionPos.getDetailLevel(pos);
         if(!ProgressiveConfig.enabled() || detail<6
@@ -72,7 +74,7 @@ public abstract class ProgressiveProviderMixin implements ProgressiveProviderAcc
     }
     @Inject(method={"canQueueRetrievalNow()Z","canQueueRetrievalNow(Z)Z"},at=@At("RETURN"),cancellable=true)
     private void cruising$admission(CallbackInfoReturnable<Boolean> cir){
-        if(cruising$previewPass.get() || !cruising$enabled())return;
+        if(!cruising$enabled() || cruising$previewPass.get())return;
         var q=(ProgressiveQueueAccess)worldGenQueueRef.get();var s=cruising$progressive;
         boolean saturated=s!=null && !s.canAccept(),cover=saturated || !cir.getReturnValueZ();
         long now=System.nanoTime();
@@ -89,7 +91,7 @@ public abstract class ProgressiveProviderMixin implements ProgressiveProviderAcc
     }
     @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method="canQueueRetrievalNow(Z)Z",at=@At(value="INVOKE",target="Lcom/seibel/distanthorizons/core/generation/queues/IFullDataSourceRetrievalQueue;getWaitingTaskCount()I"))
     private int cruising$previewSlots(IFullDataSourceRetrievalQueue queue,Operation<Integer> original){
-        return cruising$previewPass.get() && queue instanceof ProgressiveQueueAccess q?q.cruising$previewWaiting():original.call(queue);
+        return ProgressiveConfig.enabled() && cruising$previewPass.get() && queue instanceof ProgressiveQueueAccess q?q.cruising$previewWaiting():original.call(queue);
     }
     @Inject(method="removeRetrievalRequestIf",at=@At("HEAD"))
     private void cruising$cancel(DhSectionPos.IPrimitiveLongConsumer predicate,CallbackInfo ci){var s=cruising$progressive;if(s!=null)s.cancelIf(predicate::accept);}

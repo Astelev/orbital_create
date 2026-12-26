@@ -31,18 +31,18 @@ public final class PreviewCoverageLane {
                 focus=current;detail=d;radius=r;cursor=0;var positions=new HashSet<Long>();
                 int outer=current.viewRadius()==Integer.MAX_VALUE?r:current.viewRadius(),ring=r,previous=-1,ringDetail=d;
                 while(true) {
-                    int sourceWidth=1<<ringDetail,range=(ring+sourceWidth-1)/sourceWidth+1;
+                    int sourceWidth=1<<ringDetail,range=Math.min(128,(ring+sourceWidth-1)/sourceWidth+1);
                     int centerX=Math.floorDiv(current.x(),sourceWidth),centerZ=Math.floorDiv(current.z(),sourceWidth);
-                    for(int x=centerX-(current.period()>0?Math.min(range,current.period()/sourceWidth):range);x<=centerX+(current.period()>0?Math.min(range,current.period()/sourceWidth):range);x++)for(int z=centerZ-range;z<=centerZ+range;z++) {
+                    for(int x=centerX-(current.period()>0?Math.min(range,current.period()/sourceWidth):range);x<=centerX+(current.period()>0?Math.min(range,current.period()/sourceWidth):range) && positions.size()<4096;x++)for(int z=centerZ-range;z<=centerZ+range && positions.size()<4096;z++) {
                         long blockX=(long)x*sourceWidth;
                         if(current.period()>0)blockX=Math.floorMod(blockX+current.period()/2L,current.period())-current.period()/2L;
                         long p=DhSectionPos.encode((byte)ringDetail,(int)Math.floorDiv(blockX,sourceWidth),z);
                         long far=ProgressivePriority.distance(DhSectionPos.getCenterBlockPosX(p),DhSectionPos.getCenterBlockPosZ(p),current.x(),current.z(),current.period())+sourceWidth/2L;
                         if(distance(p,current)<=ring && far>previous && queue.cruising$previewAllowed(p))positions.add(p);
                     }
-                    if(ring>=outer || ring==0)break;
+                    if(ring>=outer || ring==0 || positions.size()>=4096)break;
                     previous=ring;ring=Math.min(outer,ring*2);
-                    ringDetail=6+ProgressivePriority.initialDetail(Math.min(8,ringDetail-5),current.period());
+                    ringDetail=6+ProgressivePriority.initialDetail(Math.min(20,ringDetail-5),current.period());
                 }
                 candidates=new ArrayList<>(positions);candidates.sort(Comparator.comparingLong(p->distance(p,current)));
             }

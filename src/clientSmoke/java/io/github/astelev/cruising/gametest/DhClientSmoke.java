@@ -27,6 +27,7 @@ public final class DhClientSmoke {
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
+        if(Boolean.getBoolean("cruising.dh350Smoke"))return;
         if(Boolean.getBoolean("cruising.flightCoreSmoke")){FlightCoreSmoke.bootstrap();return;}
         if (finished || Boolean.getBoolean("cruising.progressiveSmoke")) return;
         var mc = Minecraft.getInstance();
@@ -158,7 +159,11 @@ public final class DhClientSmoke {
         try {
             var meshes = tree.getClass().getDeclaredMethod("lambda$loadQueuedSections$0",boolean.class,Class.forName("com.seibel.distanthorizons.core.render.CameraZoom"),block,sectionType,sectionType);
             meshes.setAccessible(true);
+            io.github.astelev.cruising.compat.dh.DhGenerationPriority.beginSort();
+            try {
             require((Integer) meshes.invoke(tree,false,Class.forName("com.seibel.distanthorizons.core.render.CameraZoom").getField("INSTANCE").get(null),target,frontSection,backSection) < 0, "Mesh queue did not prefer forward travel");
+            } finally { io.github.astelev.cruising.compat.dh.DhGenerationPriority.endSort(); }
+
             io.github.astelev.cruising.compat.dh.DhGenerationPriority.beginSort();
             try {
                 DhFlightState.travelVelocity(-100,0);
@@ -170,7 +175,7 @@ public final class DhClientSmoke {
             sectionType.getMethod("close").invoke(backSection);
         }
         DhFlightState.publish(false, 0);
-        if (flight != 8 || normal == flight) throw new AssertionError("Native generation queue priority was not changed/scoped: " + normal + "/" + flight);
+        if (flight != normal) throw new AssertionError("Native generation rank changed without motion: " + normal + "/" + flight);
     }
 
     private static void verifyLodCoverage() throws ReflectiveOperationException {

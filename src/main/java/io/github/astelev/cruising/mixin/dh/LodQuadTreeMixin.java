@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class LodQuadTreeMixin {
     @Inject(method = {"loadQueuedSections", "startQueuedRetrievalTasks"}, at = @At("HEAD"))
     private void cruising$snapshotTravel(CallbackInfo ci) {
-        DhGenerationPriority.beginSort();
+        DhGenerationPriority.beginSort(com.seibel.distanthorizons.core.render.CameraZoom.INSTANCE.magnification <= 1);
     }
 
     @Inject(method = {"loadQueuedSections", "startQueuedRetrievalTasks"}, at = @At("RETURN"))
@@ -28,11 +28,16 @@ public abstract class LodQuadTreeMixin {
         cir.setReturnValue(DhGenerationPriority.compare(cir.getReturnValue(), target, a, b));
     }
 
-    @Inject(method = "lambda$loadQueuedSections$0", at = @At("RETURN"), cancellable = true)
-    private void cruising$forwardMeshes(boolean zooming, @Coerce Object zoom, @Coerce Object target,
-            @Coerce Object a, @Coerce Object b,
-            CallbackInfoReturnable<Integer> cir) {
-        if(zooming)return; // Preserve DH 3.4 zoom-target priority.
-        cir.setReturnValue(DhGenerationPriority.compareSections(cir.getReturnValue(), target, a, b));
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method="lambda$loadQueuedSections$0",
+        at=@At(value="INVOKE",target="Lcom/seibel/distanthorizons/core/pos/DhSectionPos;getChebyshevSignedBlockDistance(JLcom/seibel/distanthorizons/core/pos/blockPos/DhBlockPos2D;)I"))
+    private int cruising$meshParentDistance(long pos, com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D target,
+        com.llamalad7.mixinextras.injector.wrapoperation.Operation<Integer> original) {
+        return DhGenerationPriority.meshDistance(original.call(pos,target),pos,target);
+    }
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method="lambda$loadQueuedSections$0",
+        at=@At(value="INVOKE",target="Lcom/seibel/distanthorizons/core/pos/blockPos/DhBlockPos2D;dist(II)D"))
+    private double cruising$meshCenterDistance(com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D target,int x,int z,
+        com.llamalad7.mixinextras.injector.wrapoperation.Operation<Double> original) {
+        return DhGenerationPriority.meshDistance(original.call(target,x,z),x,z,target);
     }
 }

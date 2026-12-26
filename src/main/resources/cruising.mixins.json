@@ -28,7 +28,6 @@
     "dh.LodQuadTreeMixin",
     "dh.ThreadPoolUtilMixin",
     "dh.FallbackPlaneMixin",
-    "dh.FallbackBiomeMixin",
     "dh.WorldGenerationPriorityMixin",
     "ClientLevelUnloadMixin",
     "dh.LodCoverageMixin"

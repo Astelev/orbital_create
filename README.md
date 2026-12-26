@@ -1,3 +1,5 @@
+Обновление 1.1.11: [Distant Horizons 3.5.0, штатная генерация и сохранение приоритетов покрытия](docs/distant-horizons-350.md).
+
 Обновление 1.1.10: [поддержка Distant Horizons 3.4.1](docs/distant-horizons-341.md).
 
 # Aeronautics: Cruising Speed
@@ -9,7 +11,7 @@
 A standalone NeoForge mod for fast travel and distant terrain in Minecraft 1.21.1.
 Mod ID: `cruising`. Development target: **NeoForge 21.1.256**, Java 21.
 
-With **Distant Horizons 3.4.1**, Cruising Speed fills missing terrain with a cheap,
+With **Distant Horizons 3.5.0**, Cruising Speed fills missing terrain with a cheap,
 biome-colored surface. Static biome-height estimates, optional smoothing and
 closed boundary skirts provide a rough silhouette until real LODs are ready.
 Ordinary biome fallback does not run the terrain generator to predict surface height. The supported Around Planet Moon generator is a height-field exception: its direct height query is chunk-free. Ready DH and
@@ -82,12 +84,12 @@ See [DH behavior and rendering](docs/distant-horizons-flight.md) and
 ./gradlew runGameTestServer
 ```
 
-Output: `build/libs/cruising-1.1.10.jar`.
+Output: `build/libs/cruising-1.1.11.jar`.
 Optional runtime checks:
 
 ```sh
-./gradlew -PdhJar=/absolute/path/DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar runClient
-./gradlew -PintegrationRuntime -PdhJar=/absolute/path/DistantHorizons-3.4.1-1.21.1-fabric-neoforge.jar runClient
+./gradlew -PdhJar=/absolute/path/DistantHorizons-3.5.0-1.21.1.jar runClient
+./gradlew -PintegrationRuntime -PdhJar=/absolute/path/DistantHorizons-3.5.0-1.21.1.jar runClient
 ```
 
 `integrationRuntime` adds the pinned Sable/Create/Aeronautics test dependencies;
