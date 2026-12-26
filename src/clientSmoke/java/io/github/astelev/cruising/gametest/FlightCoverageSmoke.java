@@ -7,6 +7,9 @@ import com.seibel.distanthorizons.core.level.DhClientServerLevel;
 import com.seibel.distanthorizons.core.pos.DhSectionPos;
 import com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D;
 import com.seibel.distanthorizons.core.render.QuadTree.LodQuadTree;
+import com.seibel.distanthorizons.core.dataObjects.fullData.sources.FullDataSourceV2;
+import com.seibel.distanthorizons.api.enums.config.EDhApiWorldCompressionMode;
+import com.seibel.distanthorizons.api.enums.worldGeneration.EDhApiWorldGenerationStep;
 import io.github.astelev.cruising.CruisingSpeed;
 import io.github.astelev.cruising.compat.dh.DhFlightState;
 import io.github.astelev.cruising.compat.dh.progressive.ProgressiveQueueAccess;
@@ -16,6 +19,7 @@ import java.util.Set;
 /** Drive the transformed DH retrieval worker and reduction separately from the live world's queue. */
 final class FlightCoverageSmoke {
     static void run(DhClientServerLevel level) throws Exception {
+        verifyGeneratedColumns();
         var directory = Files.createTempDirectory("cruising-flight-").toFile();
         var generator = new DhWorldGenerator(level) {
             boolean selecting;
@@ -83,6 +87,32 @@ final class FlightCoverageSmoke {
             }
         } finally {
             queue.startClosingAsync(true, true).join();
+        }
+    }
+
+    private static void verifyGeneratedColumns() {
+        long parentPos = DhSectionPos.encode((byte)7, 0, 0);
+        try (var parent = FullDataSourceV2.createEmpty(parentPos);
+             var child = FullDataSourceV2.createEmpty(DhSectionPos.getChildByIndex(parentPos, 0))) {
+            long coarseData = 1L << com.seibel.distanthorizons.core.util.FullDataPointUtil.HEIGHT_OFFSET;
+            parent.getColumnAtRelPos(0, 0).add(coarseData);
+            var detailed = new it.unimi.dsi.fastutil.longs.LongArrayList(new long[]{0});
+            child.setSingleColumn(detailed, 0, 0, EDhApiWorldGenerationStep.FEATURES,
+                    EDhApiWorldCompressionMode.VISUALLY_EQUAL);
+            child.getColumnAtRelPos(0, 1).add(coarseData * 2);
+            int solid = FullDataSourceV2.relativePosToIndex(0, 1);
+            child.columnGenerationSteps.set(solid, EDhApiWorldGenerationStep.SURFACE.value);
+
+            require(child.downsampleFromOneAboveDetailLevel(parent, new int[]{0}), "Missing columns were not filled");
+            require(child.columnGenerationSteps.getByte(0) == EDhApiWorldGenerationStep.FEATURES.value
+                    && child.columnWorldCompressionMode.getByte(0) == EDhApiWorldCompressionMode.VISUALLY_EQUAL.value
+                    && child.getColumnAtRelPos(0, 0).getLong(0) == 0, "Generated air column was downgraded");
+            require(child.columnGenerationSteps.getByte(solid) == EDhApiWorldGenerationStep.SURFACE.value
+                    && child.getColumnAtRelPos(0, 1).getLong(0) == coarseData * 2, "Generated surface was downgraded");
+            int missing = FullDataSourceV2.relativePosToIndex(1, 0);
+            require(child.columnGenerationSteps.getByte(missing) == EDhApiWorldGenerationStep.DOWN_SAMPLED.value
+                    && child.getColumnAtRelPos(1, 0).getLong(0) == coarseData, "Missing neighbor did not get coarse terrain");
+            CruisingSpeed.LOGGER.info("DH350_FLIGHT_COLUMNS PASS preserve generated surface and air while filling holes");
         }
     }
 

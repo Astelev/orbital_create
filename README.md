@@ -1,10 +1,12 @@
+В версии 1.1.16 грубые LOD заполняют пробелы, сохраняя данные и стадию генерации уже просчитанных колонок.
+
 Обновление 1.1.15 возвращает [приоритет грубого покрытия при быстром полёте в очереди DH 3.5](docs/distant-horizons-flight.md).
 
 Обновление 1.1.14: [быстрый поиск поверхности Tectonic в Distant Horizons 3.5](docs/tectonic-dh-caveless.md).
 
 Обновление 1.1.13: [ожидание фоновой очереди обновлений DH без активного опроса](docs/dh-chunk-update-idle.md).
 
-Для версии 1.1.15 доступна [диагностическая сборка с таймингами этапов DH, очередей и записью JFR](docs/generation-diagnostics.md).
+Для версии 1.1.16 доступна [диагностическая сборка с таймингами этапов DH, очередей и записью JFR](docs/generation-diagnostics.md).
 
 Обновление 1.1.11: [Distant Horizons 3.5.0, штатная генерация и сохранение приоритетов покрытия](docs/distant-horizons-350.md).
 
@@ -96,7 +98,7 @@ See [DH behavior and rendering](docs/distant-horizons-flight.md) and
 ./gradlew runGameTestServer
 ```
 
-The regular build produces `build/libs/cruising-1.1.15.jar`. Use `./gradlew -PgenerationDiagnostics jar` to build `build/libs/cruising-1.1.15-diagnostic.jar`.
+The regular build produces `build/libs/cruising-1.1.16.jar`. Use `./gradlew -PgenerationDiagnostics jar` to build `build/libs/cruising-1.1.16-diagnostic.jar`.
 Optional runtime checks:
 
 ```sh

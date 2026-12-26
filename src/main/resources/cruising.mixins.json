@@ -14,6 +14,7 @@
     "dh.ProgressiveTaskRankMixin",
     "dh.ProgressiveQueueMixin",
     "dh.ProgressiveProviderMixin",
+    "dh.PreserveGeneratedColumnsMixin",
     "dh.GenerationStepsProfileMixin",
     "dh.GenerationBatchProfileMixin",
     "dh.GenerationDiskProfileMixin",
