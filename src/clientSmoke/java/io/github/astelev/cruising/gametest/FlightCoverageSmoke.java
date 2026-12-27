@@ -170,9 +170,50 @@ final class FlightCoverageSmoke {
                     && holder.getLoadSections().isEmpty(), "Receding terrain was prefetched");
             DhFlightState.publish(false, 0);
             CruisingSpeed.LOGGER.info("DH350_FLIGHT_PREFETCH PASS only approaching children are queued before subdivision");
+
+            var generated = io.github.astelev.cruising.compat.dh.DhLodCoverage.Samples.GENERATED;
+            var inherited = io.github.astelev.cruising.compat.dh.DhLodCoverage.Samples.INHERITED;
+            attachTestBuffer(parent, generated);
+            for (int i = 0; i < 4; i++) {
+                var child = node.getChildByIndex(i).value;
+                sections.add(child);
+                attachTestBuffer(child, inherited);
+            }
+            holder.clear();
+            select.invoke(tree, camera, root, node, false);
+            require(holder.getEnabledNodes().equals(Set.of(node)) && holder.getEnableDeleteChildrenNodes().isEmpty(),
+                    "Inherited children displaced a mesh with generated samples");
+            io.github.astelev.cruising.compat.dh.DhLodCoverage.attachSamples(
+                    node.getChildByIndex(0).value.renderBufferContainer, generated);
+            holder.clear();
+            select.invoke(tree, camera, root, node, false);
+            require(holder.getEnableDeleteChildrenNodes().size() == 4 && !holder.getEnabledNodes().contains(node),
+                    "The parent blocked finer terrain with independent samples");
+            CruisingSpeed.LOGGER.info("DH350_FLIGHT_SAMPLE_ORIGIN PASS distinguishes inherited and generated samples");
         } finally {
             sections.forEach(LodRenderSection::close);
         }
+    }
+
+    private static void attachTestBuffer(LodRenderSection section,
+            io.github.astelev.cruising.compat.dh.DhLodCoverage.Samples samples) throws Exception {
+        var type = com.seibel.distanthorizons.core.dataObjects.render.bufferBuilding.LodBufferContainer.class;
+        var ctor = type.getDeclaredConstructor(long.class, com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos.class,
+                com.seibel.distanthorizons.api.enums.rendering.EDhApiTerrainVertexFormat.class);
+        ctor.setAccessible(true);
+        var buffer = ctor.newInstance(section.pos, new com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos(0, 0, 0),
+                com.seibel.distanthorizons.api.enums.rendering.EDhApiTerrainVertexFormat.INDEXED_POS_TEXTURE_SIZE_COLORS_OFFSET_BLOCK_MATERIAL_META);
+        var wrappers = type.getDeclaredField("vboOpaqueWrappers");
+        wrappers.setAccessible(true);
+        var wrapper = com.seibel.distanthorizons.api.interfaces.render.renderDef.objects.IDhApiVertexBufferWrapper.class;
+        var dummy = java.lang.reflect.Proxy.newProxyInstance(wrapper.getClassLoader(),
+                new Class<?>[]{wrapper}, (instance, method, args) -> null);
+        var uploaded = java.lang.reflect.Array.newInstance(wrapper, 1);
+        java.lang.reflect.Array.set(uploaded, 0, dummy);
+        wrappers.set(buffer, uploaded);
+        buffer.buffersUploaded = true;
+        section.renderBufferContainer = buffer;
+        io.github.astelev.cruising.compat.dh.DhLodCoverage.attachSamples(buffer, samples);
     }
 
     private static void verifyGeneratedColumns() {

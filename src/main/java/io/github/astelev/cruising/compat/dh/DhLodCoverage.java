@@ -6,10 +6,18 @@ import java.util.WeakHashMap;
 /** CPU coverage belongs to the exact uploaded buffer, not a position's next rebuild. */
 public final class DhLodCoverage {
     private static final WeakHashMap<Object,Source> BUFFERS = new WeakHashMap<>();
+    private static final WeakHashMap<Object,Samples> SAMPLE_ORIGINS = new WeakHashMap<>();
+    public enum Samples { UNKNOWN, INHERITED, GENERATED }
     private DhLodCoverage() {}
     public static synchronized void attach(Object buffer, Source source) { if (buffer != null && source != null) BUFFERS.put(buffer,source); }
     public static synchronized int trackedCount() { return BUFFERS.size(); }
     public static synchronized Source get(Object buffer) { return BUFFERS.get(buffer); }
+    public static synchronized void attachSamples(Object buffer, Samples samples) {
+        if (buffer != null && samples != Samples.UNKNOWN) SAMPLE_ORIGINS.put(buffer, samples);
+    }
+    public static synchronized Samples samples(Object buffer) {
+        return buffer == null ? Samples.UNKNOWN : SAMPLE_ORIGINS.getOrDefault(buffer, Samples.UNKNOWN);
+    }
 
     public record Source(int minX, int minZ, int cellSize, BitSet columns) {
         public Source { columns = (BitSet) columns.clone(); }

@@ -13,6 +13,7 @@ import com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D;
 import com.seibel.distanthorizons.core.util.objects.quadTree.QuadNode;
 import io.github.astelev.cruising.compat.dh.DhFlightConfig;
 import io.github.astelev.cruising.compat.dh.DhFlightState;
+import io.github.astelev.cruising.compat.dh.DhLodCoverage;
 import io.github.astelev.cruising.compat.dh.progressive.FlightSurfaceRequests;
 import io.github.astelev.cruising.compat.dh.progressive.ProgressiveQueueAccess;
 import java.util.ArrayList;
@@ -47,6 +48,47 @@ public abstract class LodQuadTreeMixin {
     @Unique private final FlightSurfaceRequests cruising$surfaces = new FlightSurfaceRequests();
     @Unique private final ArrayList<QuadNode<LodRenderSection>> cruising$previousCoverage = new ArrayList<>();
     @Unique private final Set<LodRenderSection> cruising$prefetch = new HashSet<>();
+
+    @Inject(method = "onDetailLevelTooLow", at = @At(value = "INVOKE",
+            target = "Lcom/seibel/distanthorizons/core/render/QuadTree/QuadTreeTickNodeHolder;addDisableNode(Lcom/seibel/distanthorizons/core/util/objects/quadTree/QuadNode;)V",
+            ordinal = 1), cancellable = true)
+    private void cruising$keepSampledParent(DhBlockPos2D camera, QuadNode<LodRenderSection> root,
+            QuadNode<LodRenderSection> node, boolean coveredByBiggerNode, CallbackInfoReturnable<Boolean> cir) {
+        if (!DhFlightConfig.ENABLED.getAsBoolean() || !DhFlightConfig.MODIFY_DH.getAsBoolean()
+                || coveredByBiggerNode || node.value == null) return;
+        var buffer = node.value.renderBufferContainer;
+        if (DhLodCoverage.samples(buffer) != DhLodCoverage.Samples.GENERATED
+                || !buffer.buffersUploaded || buffer.vboBufferCount() == 0) return;
+        try {
+            for (int i = 0; i < 4; i++) {
+                if (!cruising$collectInherited(node.getChildByIndex(i))) return;
+            }
+            if (fullDataSourceProvider.getGeneratorPlan().generationEnabled) {
+                for (var child : cruising$previousCoverage) tickNodeHolder.addHiddenWorldGenNode(child);
+            }
+            tickNodeHolder.addEnableNode(node);
+            recursivelyDisableChildNodes(node);
+            cir.setReturnValue(true);
+        } finally {
+            cruising$previousCoverage.clear();
+        }
+    }
+
+    @Unique
+    private boolean cruising$collectInherited(QuadNode<LodRenderSection> node) {
+        if (node == null || cruising$previousCoverage.size() >= 64) return false;
+        if (tickNodeHolder.getEnabledNodes().contains(node)
+                || tickNodeHolder.getEnableDeleteChildrenNodes().contains(node)) {
+            if (node.value == null || DhLodCoverage.samples(node.value.renderBufferContainer)
+                    != DhLodCoverage.Samples.INHERITED) return false;
+            cruising$previousCoverage.add(node);
+            return true;
+        }
+        for (int i = 0; i < 4; i++) {
+            if (!cruising$collectInherited(node.getChildByIndex(i))) return false;
+        }
+        return true;
+    }
 
     @Inject(method = "loadQueuedSections", at = @At("HEAD"))
     private void cruising$prepareFinerMeshes(DhBlockPos2D camera, HashSet<LodRenderSection> loading, CallbackInfo ci) {

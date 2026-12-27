@@ -1,3 +1,5 @@
+В версии 1.1.22 DH сохраняет сетку с собственными отсчётами рельефа, если все готовые дочерние сетки состоят из копий родительских данных.
+
 В версии 1.1.17 DH сохраняет уже видимые сетки, пока готовится новая детализация, если прежние сетки покрывают весь участок.
 
 В версии 1.1.19 Cruising заранее загружает детальные сетки по ходу движения, чтобы DH успевал переключаться на них при сближении.
@@ -102,7 +104,7 @@ See [DH behavior and rendering](docs/distant-horizons-flight.md) and
 ./gradlew runGameTestServer
 ```
 
-The regular build produces `build/libs/cruising-1.1.21.jar`. Use `./gradlew -PgenerationDiagnostics jar` to build `build/libs/cruising-1.1.21-diagnostic.jar`.
+The regular build produces `build/libs/cruising-1.1.22.jar`. Use `./gradlew -PgenerationDiagnostics jar` to build `build/libs/cruising-1.1.22-diagnostic.jar`.
 Optional runtime checks:
 
 ```sh

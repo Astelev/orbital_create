@@ -6,6 +6,7 @@ import com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D;
 import com.seibel.distanthorizons.core.render.QuadTree.LodRenderSection;
 import io.github.astelev.cruising.compat.dh.profile.LodRenderTransition;
 import io.github.astelev.cruising.compat.dh.profile.LodRenderWatch;
+import io.github.astelev.cruising.compat.dh.DhLodCoverage;
 import java.util.ArrayList;
 import java.util.HashMap;
 import jdk.jfr.EventType;
@@ -29,6 +30,8 @@ public abstract class LodRenderTraceMixin {
     @Unique private static final EventType cruising$event = EventType.getEventType(LodRenderTransition.class);
     @Unique private HashMap<Long, Integer> cruising$last = new HashMap<>();
     @Unique private HashMap<Long, Integer> cruising$current = new HashMap<>();
+    @Unique private HashMap<Long, DhLodCoverage.Samples> cruising$lastSamples = new HashMap<>();
+    @Unique private HashMap<Long, DhLodCoverage.Samples> cruising$currentSamples = new HashMap<>();
     @Unique private long cruising$lastCoarsening;
     @Unique private long cruising$lastBufferChange;
     @Unique private DhBlockPos2D cruising$previousCamera;
@@ -39,15 +42,19 @@ public abstract class LodRenderTraceMixin {
         if (!cruising$event.isEnabled()) {
             cruising$last.clear();
             cruising$current.clear();
+            cruising$lastSamples.clear();
+            cruising$currentSamples.clear();
             cruising$watch = null;
             return;
         }
         cruising$current.clear();
+        cruising$currentSamples.clear();
         int maxDetail = 6;
         for (var section : enabledSections) {
             var buffer = section.renderBufferContainer;
             if (buffer == null || !buffer.buffersUploaded || buffer.vboBufferCount() == 0) continue;
             cruising$current.put(section.pos, System.identityHashCode(buffer));
+            cruising$currentSamples.put(section.pos, DhLodCoverage.samples(buffer));
             maxDetail = Math.max(maxDetail, DhSectionPos.getDetailLevel(section.pos));
         }
         var watch = LodRenderWatch.active();
@@ -112,6 +119,9 @@ public abstract class LodRenderTraceMixin {
         var previous = cruising$last;
         cruising$last = cruising$current;
         cruising$current = previous;
+        var previousSamples = cruising$lastSamples;
+        cruising$lastSamples = cruising$currentSamples;
+        cruising$currentSamples = previousSamples;
         cruising$previousCamera = camera;
     }
 
@@ -202,6 +212,8 @@ public abstract class LodRenderTraceMixin {
         event.newCellBlocks = missing ? 0 : 1 << (DhSectionPos.getDetailLevel(newPos) - 6);
         event.expectedCellBlocks = 1 << Math.max(0, expected);
         event.affectedSections = count;
+        event.oldSamples = cruising$lastSamples.getOrDefault(oldPos, DhLodCoverage.Samples.UNKNOWN).name();
+        event.newSamples = cruising$currentSamples.getOrDefault(newPos, DhLodCoverage.Samples.UNKNOWN).name();
         event.commit();
     }
 }

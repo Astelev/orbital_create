@@ -25,4 +25,6 @@ public final class LodRenderTransition extends Event {
     public int newCellBlocks;
     public int expectedCellBlocks;
     public int affectedSections;
+    public String oldSamples;
+    public String newSamples;
 }
