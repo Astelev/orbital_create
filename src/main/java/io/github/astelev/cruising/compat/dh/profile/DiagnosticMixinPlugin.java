@@ -15,7 +15,8 @@ public final class DiagnosticMixinPlugin implements IMixinConfigPlugin {
           "GenerationHeightFinderProfileMixin",
           "GenerationTaskProfileMixin",
           "GenerationRoughPartsProfileMixin",
-          "GenerationMaterialProfileMixin");
+          "GenerationMaterialProfileMixin",
+          "LodRenderTraceMixin");
 
   @Override
   public boolean shouldApplyMixin(String target, String mixin) {

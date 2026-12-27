@@ -33,6 +33,7 @@
   "client": [
     "ClientChunkCacheMixin",
     "dh.LodQuadTreeMixin",
+    "dh.LodRenderTraceMixin",
     "dh.ThreadPoolUtilMixin",
     "dh.FallbackPlaneMixin",
     "dh.WorldGenerationPriorityMixin",

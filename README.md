@@ -8,7 +8,7 @@
 
 Обновление 1.1.13: [ожидание фоновой очереди обновлений DH без активного опроса](docs/dh-chunk-update-idle.md).
 
-Для версии 1.1.17 доступна [диагностическая сборка с таймингами этапов DH, очередей и записью JFR](docs/generation-diagnostics.md).
+Диагностическая сборка 1.1.18 [записывает в JFR смену видимых сеток DH](docs/generation-diagnostics.md).
 
 Обновление 1.1.11: [Distant Horizons 3.5.0, штатная генерация и сохранение приоритетов покрытия](docs/distant-horizons-350.md).
 
@@ -100,7 +100,7 @@ See [DH behavior and rendering](docs/distant-horizons-flight.md) and
 ./gradlew runGameTestServer
 ```
 
-The regular build produces `build/libs/cruising-1.1.17.jar`. Use `./gradlew -PgenerationDiagnostics jar` to build `build/libs/cruising-1.1.17-diagnostic.jar`.
+The regular build produces `build/libs/cruising-1.1.18.jar`. Use `./gradlew -PgenerationDiagnostics jar` to build `build/libs/cruising-1.1.18-diagnostic.jar`.
 Optional runtime checks:
 
 ```sh

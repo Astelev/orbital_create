@@ -166,6 +166,7 @@ public final class GenerationDiagnostics {
       recording.setMaxSize(24L * 1024 * 1024);
       recording.setMaxAge(Duration.ofSeconds(seconds + 5));
       recording.setDestination(jfrPath);
+      recording.enable(LodRenderTransition.class);
       recording.enable("jdk.ExecutionSample").withPeriod(Duration.ofMillis(20)).withStackTrace();
       recording.enable("jdk.NativeMethodSample").withPeriod(Duration.ofMillis(20)).withStackTrace();
       for (String event : List.of("jdk.ThreadPark", "jdk.JavaMonitorEnter", "jdk.JavaMonitorWait"))
