@@ -18,6 +18,9 @@ public final class LodRenderTransition extends Event {
     public boolean approaching;
     public int sectionX;
     public int sectionZ;
+    public int replacementX;
+    public int replacementZ;
+    public boolean watched;
     public int oldCellBlocks;
     public int newCellBlocks;
     public int expectedCellBlocks;

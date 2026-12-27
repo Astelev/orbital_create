@@ -217,6 +217,7 @@ public final class GenerationDiagnostics {
       }
     }
     manual = false;
+    LodRenderWatch.set(null);
   }
 
   public static synchronized void append(List<String> lines) {

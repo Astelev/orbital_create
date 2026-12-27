@@ -5,6 +5,7 @@ import com.seibel.distanthorizons.core.pos.DhSectionPos;
 import com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D;
 import com.seibel.distanthorizons.core.render.QuadTree.LodRenderSection;
 import io.github.astelev.cruising.compat.dh.profile.LodRenderTransition;
+import io.github.astelev.cruising.compat.dh.profile.LodRenderWatch;
 import java.util.ArrayList;
 import java.util.HashMap;
 import jdk.jfr.EventType;
@@ -31,12 +32,14 @@ public abstract class LodRenderTraceMixin {
     @Unique private long cruising$lastCoarsening;
     @Unique private long cruising$lastBufferChange;
     @Unique private DhBlockPos2D cruising$previousCamera;
+    @Unique private LodRenderWatch cruising$watch;
 
     @Inject(method = "updateAllRenderSections", at = @At("RETURN"))
     private void cruising$traceVisibleLods(DhBlockPos2D camera, CallbackInfo ci) {
         if (!cruising$event.isEnabled()) {
             cruising$last.clear();
             cruising$current.clear();
+            cruising$watch = null;
             return;
         }
         cruising$current.clear();
@@ -47,6 +50,9 @@ public abstract class LodRenderTraceMixin {
             cruising$current.put(section.pos, System.identityHashCode(buffer));
             maxDetail = Math.max(maxDetail, DhSectionPos.getDetailLevel(section.pos));
         }
+        var watch = LodRenderWatch.active();
+        if (watch != null) cruising$traceRegion(watch, camera, maxDetail);
+        cruising$watch = watch;
         long now = System.nanoTime();
         boolean logCoarsening = cruising$lastCoarsening == 0 || now - cruising$lastCoarsening >= 250_000_000L;
         boolean logBufferChange = cruising$lastBufferChange == 0 || now - cruising$lastBufferChange >= 250_000_000L;
@@ -85,12 +91,13 @@ public abstract class LodRenderTraceMixin {
             int expected = Math.min(minRootRenderDetailLevel, calcExpectedDetailLevel(camera, coarseSection));
             String reason = DhSectionPos.getDetailLevel(coarseSection) - 6 > expected
                     ? "coarse fallback while finer meshes are pending" : "coarse mesh selected at desired detail";
-            cruising$record(reason, camera, oldSection, coarseSection, expected, coarsened);
+            cruising$record(reason, camera, oldSection, coarseSection, expected, coarsened, false, false);
         }
         if (replaced > 0) {
             cruising$lastBufferChange = now;
             int expected = Math.min(minRootRenderDetailLevel, calcExpectedDetailLevel(camera, replacedSection));
-            cruising$record("buffer replaced at same section size", camera, replacedSection, replacedSection, expected, replaced);
+            cruising$record("buffer replaced at same section size", camera, replacedSection, replacedSection,
+                    expected, replaced, false, false);
         }
         var previous = cruising$last;
         cruising$last = cruising$current;
@@ -99,8 +106,69 @@ public abstract class LodRenderTraceMixin {
     }
 
     @Unique
+    private void cruising$traceRegion(LodRenderWatch watch, DhBlockPos2D camera, int maxDetail) {
+        boolean initial = !watch.equals(cruising$watch);
+        for (long pos : cruising$current.keySet()) {
+            if (cruising$inWatch(watch, pos) && (initial || !cruising$last.containsKey(pos))) {
+                int expected = Math.min(minRootRenderDetailLevel, calcExpectedDetailLevel(camera, pos));
+                cruising$record(initial ? "initial visible mesh" : "mesh became visible", camera,
+                        pos, pos, expected, 1, true, false);
+            }
+        }
+        if (initial) return;
+        for (var entry : cruising$last.entrySet()) {
+            long pos = entry.getKey();
+            if (!cruising$inWatch(watch, pos)) continue;
+            Integer buffer = cruising$current.get(pos);
+            if (buffer != null) {
+                if (!buffer.equals(entry.getValue())) {
+                    int expected = Math.min(minRootRenderDetailLevel, calcExpectedDetailLevel(camera, pos));
+                    cruising$record("buffer replaced at same section size", camera,
+                            pos, pos, expected, 1, true, false);
+                }
+                continue;
+            }
+            boolean coarseFound = false;
+            for (int detail = DhSectionPos.getDetailLevel(pos) + 1; detail <= maxDetail; detail++) {
+                long parent = DhSectionPos.convertToDetailLevel(pos, (byte)detail);
+                if (!cruising$current.containsKey(parent)) continue;
+                int expected = Math.min(minRootRenderDetailLevel, calcExpectedDetailLevel(camera, parent));
+                cruising$record(detail - 6 > expected ? "coarse fallback while finer meshes are pending"
+                                : "coarse mesh selected at desired detail",
+                        camera, pos, parent, expected, 1, true, false);
+                coarseFound = true;
+                break;
+            }
+            if (coarseFound) continue;
+
+            long area = 0, replacement = pos;
+            int finer = 0;
+            for (long child : cruising$current.keySet()) {
+                if (DhSectionPos.getDetailLevel(child) >= DhSectionPos.getDetailLevel(pos)
+                        || !DhSectionPos.contains(pos, child)) continue;
+                long width = DhSectionPos.getBlockWidth(child);
+                area += width * width;
+                if (finer == 0 || DhSectionPos.getDetailLevel(child) > DhSectionPos.getDetailLevel(replacement))
+                    replacement = child;
+                finer++;
+            }
+            long width = DhSectionPos.getBlockWidth(pos);
+            String change = area == width * width ? "replaced by finer meshes"
+                    : finer > 0 ? "mesh lost with partial finer coverage" : "mesh lost without replacement";
+            int expected = Math.min(minRootRenderDetailLevel, calcExpectedDetailLevel(camera, pos));
+            cruising$record(change, camera, pos, replacement, expected, finer, true, finer == 0);
+        }
+    }
+
+    @Unique
+    private boolean cruising$inWatch(LodRenderWatch watch, long pos) {
+        return watch.intersects(DhSectionPos.getMinCornerBlockX(pos), DhSectionPos.getMinCornerBlockZ(pos),
+                DhSectionPos.getBlockWidth(pos));
+    }
+
+    @Unique
     private void cruising$record(String transition, DhBlockPos2D camera, long oldPos,
-            long newPos, int expected, int count) {
+            long newPos, int expected, int count, boolean watched, boolean missing) {
         var event = new LodRenderTransition();
         event.transition = transition;
         event.dimension = level.getLevelWrapper().getDimensionName();
@@ -112,8 +180,11 @@ public abstract class LodRenderTraceMixin {
                 && camera.dist(centerX, centerZ) < cruising$previousCamera.dist(centerX, centerZ);
         event.sectionX = DhSectionPos.getMinCornerBlockX(oldPos);
         event.sectionZ = DhSectionPos.getMinCornerBlockZ(oldPos);
+        event.replacementX = DhSectionPos.getMinCornerBlockX(newPos);
+        event.replacementZ = DhSectionPos.getMinCornerBlockZ(newPos);
+        event.watched = watched;
         event.oldCellBlocks = 1 << (DhSectionPos.getDetailLevel(oldPos) - 6);
-        event.newCellBlocks = 1 << (DhSectionPos.getDetailLevel(newPos) - 6);
+        event.newCellBlocks = missing ? 0 : 1 << (DhSectionPos.getDetailLevel(newPos) - 6);
         event.expectedCellBlocks = 1 << Math.max(0, expected);
         event.affectedSections = count;
         event.commit();

@@ -11,6 +11,8 @@ import com.seibel.distanthorizons.core.pos.DhSectionPos;
 import io.github.astelev.cruising.CruisingSpeed;
 import io.github.astelev.cruising.compat.dh.DhFlightState;
 import io.github.astelev.cruising.compat.dh.progressive.ProgressiveConfig;
+import io.github.astelev.cruising.compat.dh.profile.GenerationDiagnosticCommands;
+import io.github.astelev.cruising.compat.dh.profile.GenerationDiagnostics;
 import net.minecraft.client.Minecraft;
 import net.neoforged.bus.api.SubscribeEvent;
 import java.util.concurrent.*;
@@ -53,6 +55,11 @@ public final class Dh350ClientSmoke {
        || combined.clientside.ClientRenderStateRef.get()==null) return;
    if(Boolean.getBoolean("cruising.flightCoverageSmoke")){
     FlightCoverageSmoke.run(combined);
+    if (GenerationDiagnostics.forced()) {
+     var dispatcher = new com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack>();
+     GenerationDiagnosticCommands.register(dispatcher, false);
+     dispatcher.execute("cruising_diagnostics watch -32 -96", mc.getSingleplayerServer().createCommandSourceStack());
+    }
     phase=2;return;
    }
    // Transform and exercise queue/provider mixins after the real render tree exists.

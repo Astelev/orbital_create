@@ -102,7 +102,7 @@ See [DH behavior and rendering](docs/distant-horizons-flight.md) and
 ./gradlew runGameTestServer
 ```
 
-The regular build produces `build/libs/cruising-1.1.19.jar`. Use `./gradlew -PgenerationDiagnostics jar` to build `build/libs/cruising-1.1.19-diagnostic.jar`.
+The regular build produces `build/libs/cruising-1.1.20.jar`. Use `./gradlew -PgenerationDiagnostics jar` to build `build/libs/cruising-1.1.20-diagnostic.jar`.
 Optional runtime checks:
 
 ```sh

@@ -8,6 +8,14 @@ import net.minecraft.network.chat.Component;
 
 public final class GenerationDiagnosticCommands {
   public static void register(CommandDispatcher<CommandSourceStack> dispatcher, boolean server) {
+    if (!server) {
+      dispatcher.register(Commands.literal("cruising_diagnostics").then(
+          Commands.literal("watch")
+              .then(Commands.argument("x", IntegerArgumentType.integer(-30_000_000, 30_000_000))
+                  .then(Commands.argument("z", IntegerArgumentType.integer(-30_000_000, 30_000_000))
+                      .executes(c -> watch(c.getSource(), IntegerArgumentType.getInteger(c, "x"),
+                          IntegerArgumentType.getInteger(c, "z")))))));
+    }
     dispatcher.register(
         Commands.literal(server ? "cruising_diagnostics_server" : "cruising_diagnostics")
             .requires(s -> !server || s.hasPermission(2))
@@ -49,6 +57,14 @@ public final class GenerationDiagnosticCommands {
                                   false);
                           return 1;
                         })));
+  }
+
+  private static int watch(CommandSourceStack source, int x, int z) {
+    LodRenderWatch.set(new LodRenderWatch(x, z));
+    if (!GenerationDiagnostics.capturing()) GenerationDiagnostics.start(60);
+    source.sendSuccess(() -> Component.literal("Cruising: tracking DH meshes within 384 blocks of "
+        + x + ", " + z + " in the JFR capture."), false);
+    return 1;
   }
 
   private static int start(CommandSourceStack source, int seconds) {
