@@ -7,6 +7,9 @@ import com.seibel.distanthorizons.core.level.DhClientServerLevel;
 import com.seibel.distanthorizons.core.pos.DhSectionPos;
 import com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D;
 import com.seibel.distanthorizons.core.render.QuadTree.LodQuadTree;
+import com.seibel.distanthorizons.core.render.QuadTree.LodRenderSection;
+import com.seibel.distanthorizons.core.render.QuadTree.QuadTreeTickNodeHolder;
+import com.seibel.distanthorizons.core.util.objects.quadTree.QuadNode;
 import com.seibel.distanthorizons.core.dataObjects.fullData.sources.FullDataSourceV2;
 import com.seibel.distanthorizons.api.enums.config.EDhApiWorldCompressionMode;
 import com.seibel.distanthorizons.api.enums.worldGeneration.EDhApiWorldGenerationStep;
@@ -32,8 +35,11 @@ final class FlightCoverageSmoke {
             @Override public boolean canQueueRetrievalNow() { return queue.getWaitingTaskCount() < capacity; }
         }) {
             provider.worldGenQueueRef.set(queue);
-            var tree = new LodQuadTree(level, 4096, 0, 0, provider);
+            var tree = new LodQuadTree(level, 4096, 0, 0, provider) {
+                @Override public byte calcExpectedDetailLevel(DhBlockPos2D target, long pos) { return 1; }
+            };
             try {
+                verifyVisibleCoverage(level, provider, tree);
                 var target = new DhBlockPos2D(0, 0);
                 var field = LodQuadTree.class.getDeclaredField("missingGenerationPosSet");
                 field.setAccessible(true);
@@ -87,6 +93,59 @@ final class FlightCoverageSmoke {
             }
         } finally {
             queue.startClosingAsync(true, true).join();
+        }
+    }
+
+    private static void verifyVisibleCoverage(DhClientServerLevel level,
+            GeneratedFullDataSourceProvider provider, LodQuadTree tree) throws Exception {
+        long parentPos = DhSectionPos.encode((byte)8, 0, 0);
+        var root = new QuadNode<LodRenderSection>(DhSectionPos.getParentPos(parentPos), (byte)6);
+        var sections = new java.util.ArrayList<LodRenderSection>();
+        try {
+            var parent = new LodRenderSection(parentPos, tree, level, provider) {
+                @Override public boolean canRender() { return true; }
+            };
+            root.setValue(parentPos, parent);
+            sections.add(parent);
+            for (int i = 0; i < 4; i++) {
+                long child = DhSectionPos.getChildByIndex(parentPos, i);
+                for (int j = 0; j < 4; j++) {
+                    long pos = DhSectionPos.getChildByIndex(child, j);
+                    var visible = new LodRenderSection(pos, tree, level, provider) {
+                        @Override public boolean canRender() { return true; }
+                    };
+                    visible.setRenderingEnabled(true);
+                    root.setValue(pos, visible);
+                    sections.add(visible);
+                }
+            }
+            var node = root.getNode(parentPos);
+            // This isolated tree is driven directly, before tick() initializes its view limits.
+            var detailLimit = LodQuadTree.class.getDeclaredField("minRootRenderDetailLevel");
+            detailLimit.setAccessible(true);
+            detailLimit.setByte(tree, (byte)1);
+            var field = LodQuadTree.class.getDeclaredField("tickNodeHolder");
+            field.setAccessible(true);
+            var holder = (QuadTreeTickNodeHolder)field.get(tree);
+            var select = LodQuadTree.class.getDeclaredMethod("onDetailLevelTooLow",
+                    DhBlockPos2D.class, QuadNode.class, QuadNode.class, boolean.class);
+            select.setAccessible(true);
+            var camera = new DhBlockPos2D(0, 0);
+            select.invoke(tree, camera, root, node, false);
+            require(holder.getEnabledNodes().size() == 16 && !holder.getEnabledNodes().contains(node),
+                    "Expected 16 retained sections, got " + holder.getEnabledNodes().size()
+                            + " enabled and " + holder.getEnableDeleteChildrenNodes().size() + " selected leaves");
+            require(holder.getEnabledNodes().stream().noneMatch(holder.getDisableNodes()::contains),
+                    "Retained terrain was also marked for removal");
+
+            holder.clear();
+            sections.getLast().setRenderingEnabled(false);
+            select.invoke(tree, camera, root, node, false);
+            require(holder.getEnabledNodes().equals(Set.of(node)),
+                    "Incomplete previous coverage prevented the coarse fallback");
+            CruisingSpeed.LOGGER.info("DH350_FLIGHT_RENDER PASS keeps complete visible terrain during fallback");
+        } finally {
+            sections.forEach(LodRenderSection::close);
         }
     }
 

@@ -5,6 +5,11 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.seibel.distanthorizons.core.file.fullDatafile.GeneratedFullDataSourceProvider;
 import com.seibel.distanthorizons.core.file.fullDatafile.V2.FullDataSourceProviderV2;
 import com.seibel.distanthorizons.core.render.QuadTree.LodQuadTree;
+import com.seibel.distanthorizons.core.render.QuadTree.LodRenderSection;
+import com.seibel.distanthorizons.core.render.QuadTree.QuadTreeTickNodeHolder;
+import com.seibel.distanthorizons.core.pos.blockPos.DhBlockPos2D;
+import com.seibel.distanthorizons.core.util.objects.quadTree.QuadNode;
+import io.github.astelev.cruising.compat.dh.DhFlightConfig;
 import io.github.astelev.cruising.compat.dh.progressive.FlightSurfaceRequests;
 import io.github.astelev.cruising.compat.dh.progressive.ProgressiveQueueAccess;
 import java.util.ArrayList;
@@ -27,7 +32,54 @@ import org.spongepowered.asm.mixin.injection.At;
 public abstract class LodQuadTreeMixin {
     @Shadow @Final private FullDataSourceProviderV2 fullDataSourceProvider;
     @Shadow @Final private Set<Long> queuedGenerationPosSet;
+    @Shadow @Final private QuadTreeTickNodeHolder tickNodeHolder;
+    @Shadow private void recursivelyDisableChildNodes(QuadNode<LodRenderSection> node) {
+        throw new AssertionError();
+    }
+
     @Unique private final FlightSurfaceRequests cruising$surfaces = new FlightSurfaceRequests();
+    @Unique private final ArrayList<QuadNode<LodRenderSection>> cruising$previousCoverage = new ArrayList<>();
+
+    @Inject(method = "onDetailLevelTooLow", at = @At(value = "INVOKE",
+            target = "Lcom/seibel/distanthorizons/core/render/QuadTree/LodRenderSection;canRender()Z"),
+            cancellable = true)
+    private void cruising$keepVisibleCoverage(DhBlockPos2D playerPos, QuadNode<LodRenderSection> root,
+            QuadNode<LodRenderSection> node, boolean coveredByBiggerNode, CallbackInfoReturnable<Boolean> cir) {
+        if (!DhFlightConfig.ENABLED.getAsBoolean() || !DhFlightConfig.MODIFY_DH.getAsBoolean()
+                || node.value.getRenderingEnabled() || coveredByBiggerNode) return;
+
+        // The preferred subdivision is incomplete. Keep the last visible partition
+        // only if all four quadrants still have coverage in this tree.
+        try {
+            for (int i = 0; i < 4; i++) {
+                if (!cruising$collectVisible(node.getChildByIndex(i))) return;
+            }
+            recursivelyDisableChildNodes(node);
+            tickNodeHolder.addDisableNode(node);
+            for (var retained : cruising$previousCoverage) {
+                tickNodeHolder.getDisableNodes().remove(retained);
+                tickNodeHolder.getEnabledNodes().add(retained);
+            }
+            cir.setReturnValue(true);
+        } finally {
+            cruising$previousCoverage.clear();
+        }
+    }
+
+    @Unique
+    private boolean cruising$collectVisible(QuadNode<LodRenderSection> node) {
+        if (node == null || !((LodQuadTree)(Object)this).isSectionPosInBounds(node.sectionPos)
+                || cruising$previousCoverage.size() >= 64)
+            return false;
+        if (node.value != null && node.value.getRenderingEnabled() && node.value.canRender()) {
+            cruising$previousCoverage.add(node);
+            return true;
+        }
+        for (int i = 0; i < 4; i++) {
+            if (!cruising$collectVisible(node.getChildByIndex(i))) return false;
+        }
+        return true;
+    }
 
     @WrapOperation(method = "startQueuedRetrievalTasks", at = @At(value = "INVOKE",
             target = "Ljava/util/ArrayList;sort(Ljava/util/Comparator;)V"))
