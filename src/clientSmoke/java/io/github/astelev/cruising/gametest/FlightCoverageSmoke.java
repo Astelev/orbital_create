@@ -36,7 +36,9 @@ final class FlightCoverageSmoke {
         }) {
             provider.worldGenQueueRef.set(queue);
             var tree = new LodQuadTree(level, 4096, 0, 0, provider) {
-                @Override public byte calcExpectedDetailLevel(DhBlockPos2D target, long pos) { return 1; }
+                @Override public byte calcExpectedDetailLevel(DhBlockPos2D target, long pos) {
+                    return target.x >= 128 ? (byte)0 : 1;
+                }
             };
             try {
                 verifyVisibleCoverage(level, provider, tree);
@@ -144,6 +146,30 @@ final class FlightCoverageSmoke {
             require(holder.getEnabledNodes().equals(Set.of(node)),
                     "Incomplete previous coverage prevented the coarse fallback");
             CruisingSpeed.LOGGER.info("DH350_FLIGHT_RENDER PASS keeps complete visible terrain during fallback");
+
+            var prefetch = java.util.Arrays.stream(LodQuadTree.class.getDeclaredMethods())
+                    .filter(method -> method.getName().endsWith("$cruising$prepareFinerMeshes"))
+                    .findFirst().orElseThrow();
+            prefetch.setAccessible(true);
+            holder.clear();
+            holder.addEnableDeleteChildrenNode(node);
+            DhFlightState.publish(true, 0);
+            DhFlightState.travelVelocity(60, 0);
+            var approaching = new DhBlockPos2D(-64, 0);
+            prefetch.invoke(tree, approaching, holder.getLoadSections(), null);
+            require(holder.getEnabledNodes().equals(Set.of(node))
+                    && holder.getEnableDeleteChildrenNodes().isEmpty()
+                    && holder.getLoadSections().size() == 4,
+                    "Flight lookahead did not load four children while preserving the visible parent");
+
+            holder.clear();
+            holder.addEnableDeleteChildrenNode(node);
+            DhFlightState.travelVelocity(-60, 0);
+            prefetch.invoke(tree, approaching, holder.getLoadSections(), null);
+            require(holder.getEnableDeleteChildrenNodes().equals(java.util.List.of(node))
+                    && holder.getLoadSections().isEmpty(), "Receding terrain was prefetched");
+            DhFlightState.publish(false, 0);
+            CruisingSpeed.LOGGER.info("DH350_FLIGHT_PREFETCH PASS only approaching children are queued before subdivision");
         } finally {
             sections.forEach(LodRenderSection::close);
         }
