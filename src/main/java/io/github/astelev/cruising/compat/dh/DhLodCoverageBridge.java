@@ -67,7 +67,7 @@ public final class DhLodCoverageBridge {
             minX=pos.getMethod("getMinCornerBlockX",long.class);
             minZ=pos.getMethod("getMinCornerBlockZ",long.class);
             width=pos.getMethod("getBlockWidth",long.class);
-            handler=Class.forName("com.seibel.distanthorizons.core.render.RenderParams").getField("renderBufferHandler");
+            handler=Class.forName("com.seibel.distanthorizons.core.render.RenderParam").getField("renderBufferHandler");
             tree=Class.forName("com.seibel.distanthorizons.core.render.RenderBufferHandler").getField("lodQuadTree");
             enabled=tree.getType().getMethod("populateListWithEnabledRenderSections",ArrayList.class);
             buffer=Class.forName("com.seibel.distanthorizons.core.render.QuadTree.LodRenderSection").getField("renderBufferContainer");

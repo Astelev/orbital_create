@@ -11,6 +11,14 @@ public final class FlightPathPriority {
         double speed = Math.hypot(x, z);
         return !Double.isFinite(speed) || speed < 5 || speed > 10000 ? Motion.STILL : new Motion(x / speed, z / speed);
     }
+    public static double distance(double original, double dx, double dz, Motion motion) {
+        double distance = Math.max(0, original);
+        if (distance <= 512 || !motion.moving()) return distance;
+        double length = Math.hypot(dx,dz);
+        if (length < 1) return distance;
+        double alignment = Math.max(-1,Math.min(1,(dx*motion.x+dz*motion.z)/length));
+        return distance - .6 * alignment * (distance-512);
+    }
     public static int distance(int signedDistance, double dx, double dz, Motion motion) {
         int distance = Math.max(0, signedDistance);
         if (distance <= 512 || !motion.moving()) return distance;

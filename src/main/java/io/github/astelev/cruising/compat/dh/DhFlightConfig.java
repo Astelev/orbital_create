@@ -21,23 +21,23 @@ public final class DhFlightConfig {
     static {
         var builder = new ModConfigSpec.Builder();
         builder.push("distantHorizonsFlight");
-        ENABLED = builder.comment("Enable DH 3.3.3 integration. The biome surface also works near the ground; camera-height flight adaptations are separately configurable.",
+        ENABLED = builder.comment("Enable DH 3.5.0 integration. The biome surface also works near the ground; camera-height flight adaptations are separately configurable.",
                 "Allows generation during fast flight without disabling DH's server-load or queue safeguards.")
                 .translation("cruising.configuration.enabled").define("enabled", true);
-        MODIFY_DH = builder.comment("Allow coarse-first detail, fast-motion pause bypass, and generation/retrieval/mesh priority changes.",
+        MODIFY_DH = builder.comment("Allow progressive generation, fast-motion pause bypass, and generation/retrieval/mesh priority changes. Existing render detail is preserved.",
                 "Disable to keep native DH behavior while retaining the independent biome surface.")
                 .translation("cruising.configuration.modifyDistantHorizonsBehavior").define("modifyDistantHorizonsBehavior",true);
         ADAPT_ABOVE_Y = builder.comment("Camera Y above which DH flight adaptations activate without Sable, including creative/elytra flight.")
                 .translation("cruising.configuration.adaptAboveY").defineInRange("adaptAboveY",356,-2032,2032);
         SMOOTH_TERRAIN = builder.comment("Smooth neighboring biome height samples. Disable for flat stepped tiles with closed sides.")
                 .translation("cruising.configuration.smoothFallbackTerrain").define("smoothFallbackTerrain",true);
-        COARSE_DETAIL = builder.comment("Minimum LOD cell size during cruise: 2^value blocks. 4 means 16-block cells.",
-                "Existing farther, coarser LODs remain coarser.").translation("cruising.configuration.coarseDetail").defineInRange("coarseDetail", 4, 1, 6);
-        FAST_SPEED = builder.comment("Camera speed in blocks/second that restarts coarse mode.")
+        COARSE_DETAIL = builder.comment("Preferred surface cell exponent during fast travel. 4 means 16 blocks. Existing render detail is retained.")
+                .translation("cruising.configuration.coarseDetail").defineInRange("coarseDetail", 4, 1, 6);
+        FAST_SPEED = builder.comment("Camera speed in blocks/s for surface-first generation, also below adaptAboveY.")
                 .translation("cruising.configuration.fastSpeed").defineInRange("fastSpeed", 20.0, 1.0, 1000000.0);
-        QUIET_SECONDS = builder.comment("Quiet time before the first refinement step.")
+        QUIET_SECONDS = builder.comment("Seconds below fastSpeed before restoring ordinary DH priorities. Spare capacity can refine sooner.")
                 .translation("cruising.configuration.quietSeconds").defineInRange("quietSeconds", 5, 0, 300);
-        REFINE_SECONDS = builder.comment("Seconds between subsequent refinement steps; each step halves the cell width.")
+        REFINE_SECONDS = builder.comment("Legacy staged scheduler only: interval for admitting finer generation.")
                 .translation("cruising.configuration.refineSeconds").defineInRange("refineSeconds", 10, 1, 300);
         DIAGNOSTICS = builder.comment("Show the flight LOD mode and DH's generation gate in F3.",
                 "Also log a short status at most once every 30 seconds during sky flight.")
@@ -51,7 +51,7 @@ public final class DhFlightConfig {
                 .translation("cruising.configuration.fallbackBrightness").defineInRange("fallbackBrightness", 0.55, 0.0, 1.0);
         FALLBACK_BIOMES = builder.comment("Sample surface biomes independently of DH terrain work in a bounded 64-block grid. No chunks are generated.")
                 .translation("cruising.configuration.fallbackBiomeColors").define("fallbackBiomeColors", true);
-        NEARBY_PRIORITY = builder.comment("During sky flight, rank waiting DH generation tasks by distance to their bounds, nearest first.")
+        NEARBY_PRIORITY = builder.comment("Enable generation prioritization during flight. Native 3.5 mode retains DH coarse-section ranking and biases travel only beyond 512 blocks. Legacy staging may use bounds-first ranking.")
                 .translation("cruising.configuration.nearbyGenerationPriority").define("nearbyGenerationPriority", true);
         FORWARD_PRIORITY = builder.comment("Prefer LOD generation, retrieval and mesh requests along camera travel; keep the nearest 512 blocks first.")
                 .translation("cruising.configuration.forwardGenerationPriority").define("forwardGenerationPriority", true);

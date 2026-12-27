@@ -1,31 +1,52 @@
 # Distant Horizons flight LODs
 
-Client integration for **DH 3.3.3 / Minecraft 1.21.1**. Camera height above
-`adaptAboveY` (default 356) activates the optional flight adaptations without
-Sable, Create or Aeronautics; a server-authorized Sable sky view also qualifies.
-`modifyDistantHorizonsBehavior=false` disables those adaptations independently
-of the biome surface. The surface works throughout the Overworld, including
-normal ground-level play. Sable's server-side temporary-chunk support is optional.
+## Fast travel in Cruising 1.1.15 and DH 3.5.0
 
-## Coarse first, refine after slowing
+In a singleplayer world, move the camera at 20 blocks/s or faster to prioritize
+surface coverage at any height in the Overworld or on the Around Planet Moon.
+Use DH's built-in `SURFACE_THEN_CHUNKS` or `SURFACE_ONLY` plan. Neither Sable
+nor Aeronautics is required. Orbital cells are excluded by Around Planet.
 
-During fast flight, the nearest LOD cells are at least 16 blocks wide by default.
-DH's normal quadtree requests and renders that coarse data; farther, already
-coarser levels stay coarse. Native DH data generation, storage, lighting and
-mesh building still perform the actual work. No empty terrain is submitted as
-generated DH data, and no DH settings are overwritten.
+* When DH asks for small sections in a new region, Cruising groups them by
+  their common parent. By default one 64×64 grid of samples spaced 16 blocks
+  apart covers 1024×1024 blocks. The active quadtree, generator and planet
+  dimensions can lower that interval. Existing sections keep their render detail.
+* On DH's retrieval worker, at most eight candidate parents per 100 ms are
+  checked against DH's database. Pending fine requests also contribute candidates
+  when flight starts. Already queued parents, parents crossing a planetary seam
+  and requests outside the generation range are skipped. The cache holds up to
+  1024 coordinates and expiry times, with no terrain data.
+* Both admission and next-task selection favor initial coverage, then finer
+  levels. DH can start refinement immediately when no higher-priority job is
+  waiting. It owns worker limits, publication, cancellation and pruning.
+  Running jobs finish. The system never parks a required refinement.
+* After five seconds below the speed threshold, native detail priorities resume.
+  A high camera or an authorized Sable sky view still qualifies for the existing
+  travel-direction and motion-pause adaptations. Server health and chunk-builder
+  backpressure can still pause work.
+* The priority policy leaves DH's selected plan intact. A custom generator,
+  a shared dedicated server or a remote retrieval queue does not receive
+  speculative parent requests from this client. No extra network channel is used.
 
-After five seconds below 20 blocks/second, the minimum cell width drops from
-16 to 8 blocks. It then drops to 4, 2 and 1 at ten-second intervals. Native
-quality settings remain a lower bound on quality: the adapter never asks for
-finer LODs than the user normally requested. Resuming fast flight immediately
-returns to the coarse floor. Leaving sky mode restores ordinary behavior.
+Keep these defaults in `config/cruising-common.toml` for the native DH 3.5 queue.
 
-DH's `pauseIfMovingQuickly` gate is bypassed only during this sky view, including
-the stationary refinement period. Its generation-plan setting, server-load
-protection and queue backpressure remain in force. Use `SURFACE_THEN_CHUNKS` or
-`SURFACE_ONLY` to benefit from rough surface generation; `CHUNKS_ONLY` still
-requires the chunk generator and `DISABLED` remains disabled.
+```toml
+[dhProgressive]
+enabled = true
+legacyStagedScheduling = false
+```
+
+Set `enabled=false` here for an A/B comparison without the flight coverage
+preference. Use the same seed and flight path with separate, unvisited regions.
+Compare time until the ground first appears and time to full detail separately.
+Extra surface work can increase total generation time. The old
+`legacyStagedScheduling=true` mode serializes stages and uses
+`initialDataDetail`, `previewRadiusBlocks`, `maxDeferredRequests` and
+`refineSeconds`. It remains opt-in.
+
+The client switches `enabled` and `modifyDistantHorizonsBehavior` must both
+be on for flight adaptation. The latter can be switched off independently
+of the biome surface. DH remains optional and is never bundled.
 
 The client config is `config/cruising-client.toml`, section
 `distantHorizonsFlight`:
@@ -33,20 +54,20 @@ The client config is `config/cruising-client.toml`, section
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `enabled` | `true` | Master switch for client integration and surface |
-| `modifyDistantHorizonsBehavior` | `true` | Allow DH detail, motion-pause and queue adaptations |
+| `modifyDistantHorizonsBehavior` | `true` | Allow progressive generation, motion-pause and queue adaptations |
 | `adaptAboveY` | `356` | Camera height for standalone DH flight adaptation |
 | `smoothFallbackTerrain` | `true` | Smooth height transitions; disable for closed stepped tiles |
-| `coarseDetail` | `4` | Cruise cell width is `2^value` blocks |
-| `fastSpeed` | `20.0` | Speed that restarts coarse mode, blocks/second |
-| `quietSeconds` | `5` | Delay before the first refinement |
-| `refineSeconds` | `10` | Time between later refinements |
+| `coarseDetail` | `4` | Preferred cell exponent for initial coverage, capped by the active view and generator |
+| `fastSpeed` | `20.0` | Camera speed threshold in blocks/s at any altitude |
+| `quietSeconds` | `5` | Time below the threshold before restoring normal priority |
+| `refineSeconds` | `10` | Refinement interval for legacy scheduling only |
 | `diagnostics` | `true` | F3 status and a log line at most every 30 seconds |
 | `fallbackPlane` | `true` | Draw a temporary surface in DH's terrain pass |
 | `fallbackHeight` | `60` | Height of the temporary plane |
 | `fallbackColor` | `0x718a54` | Neutral RGB color until a biome sample is available |
 | `fallbackBrightness` | `0.55` | Surface brightness multiplier, before world lighting |
 | `fallbackBiomeColors` | `true` | Budgeted independent biome sampling in singleplayer |
-| `nearbyGenerationPriority` | `true` | Rank queued DH tasks by distance to their bounds during sky flight |
+| `nearbyGenerationPriority` | `true` | Allow the directional adjustment to native generation distance during flight |
 | `forwardGenerationPriority` | `true` | Add camera-travel weight to generation, retrieval and mesh-request ordering |
 | `fallbackBiomeHeights` | `true` | Raise surface tiles using a static biome-height table |
 
@@ -184,20 +205,12 @@ Normal DH/vanilla depth still masks all of this approximate geometry. Set
 
 ## Nearby generation priority
 
-DH 3.3.3 already sorts retrieval requests by distance. Its generation queue,
-however, ranks a task using **distance to the section's center divided by its
-detail level**. A coarse, large section can receive a discount, while a section
-covering the player can be penalized because its center is far away.
-
-During sky flight, the optional adapter ranks waiting generation tasks by
-horizontal distance to the section's **bounds**, without the coarse discount.
-A section containing the target comes first; equal distances prefer the smaller
-section. This operates on DH's current generation target, so it follows movement.
-The forward preference is added to distance, rather than replacing it. Horizontal
-camera velocity supplies direction; camera look direction and ship identity are
-not used. At least 5 blocks/s of horizontal movement is required; stops, flight
-exit and teleport-sized jumps clear the heading. The first 512 blocks retain pure
-distance ordering. Beyond that, the effective distance is:
+DH 3.5 ranks a generation task by the distance to the section center divided
+by its detail level. Cruising retains this ranking within each coverage tier.
+At distances over 512 blocks, horizontal camera motion adds a forward bias.
+The travel direction comes from measured displacement, so looking to the side
+does not redirect generation. The bias begins at 5 blocks/s of horizontal
+motion during active flight. The adjusted distance is
 
 `distance - 0.6 × alignment × (distance - 512)`
 
@@ -207,8 +220,8 @@ still win. The modifier applies to waiting generation tasks, data retrieval, and
 mesh/build-upload request ordering. It does not preempt an already running job or
 reorder DH's internal GPU driver queue. A sort snapshots its heading and enable
 state so a turn/stop cannot invalidate the comparator midway through sorting.
-At rest, retrieval/mesh ordering returns to DH's native behavior, while the
-existing near-first generation adaptation remains active during sky flight.
+At rest, the forward bias disappears. The coverage preference expires after
+the configured delay.
 
 Already running jobs finish normally, and native generation/load limits remain
 in force. Leaving sky flight restores DH's original ranking. This cannot make
@@ -233,8 +246,8 @@ DH does have multiple independent generation gates:
 - Chunk-to-LOD builder and data-processing queue backpressure.
 - A disabled generation plan, read-only DH data, or simply no pending tasks.
 
-While flying, F3 includes `CruisingSpeed LOD` with the current minimum cell width and
-the latest DH generation-gate result:
+While flying, F3 includes `CruisingSpeed LOD` with the preferred cell width and
+the latest DH generation-gate result.
 
 | Gate | Meaning |
 | --- | --- |
@@ -255,14 +268,14 @@ Build and unit tests: `./gradlew build`.
 With the supplied DH JAR available locally:
 
 ```sh
-./gradlew -PintegrationRuntime -PdhJar=/absolute/path/DistantHorizons-3.3.3-1.21.1.jar runClient
+./gradlew -PintegrationRuntime -PdhJar=/absolute/path/DistantHorizons-3.5.0-1.21.1.jar runClient
 ```
 
 The development-only smoke source set verifies the actual transformed DH
 quadtree, motion-pause override, native gate diagnostics and exit restoration:
 
 ```sh
-./gradlew -PintegrationRuntime -PdhJar=/absolute/path/DistantHorizons-3.3.3-1.21.1.jar \
+./gradlew -PintegrationRuntime -PdhJar=/absolute/path/DistantHorizons-3.5.0-1.21.1.jar \
   -PdhClientSmoke -PquickPlayWorld=CruisingSpeed-DH-Smoke runClient
 ```
 
@@ -315,3 +328,65 @@ uses the neutral base plane instead of biome-height estimates.
 Replace the old AeroSpace JAR rather than loading both versions. Old
 `aerospace-client.toml` settings can be copied into the new filename manually;
 new settings default automatically. No DH config file is modified.
+
+## 1.1.15 validation
+
+Use an existing disposable singleplayer save with the default Cruising settings
+and DH `SURFACE_THEN_CHUNKS`. Set `DH_JAR`, `MODS`, `RUN` and `WORLD` to the DH
+3.5.0 JAR, optional mod directory, game directory and save name. The focused
+test uses a separate DH database and moves the test player at Y=202.
+
+```sh
+./gradlew --no-configuration-cache test runClient -PdhClientSmoke -PflightCoverageSmoke \
+  -PdhJar="$DH_JAR" -PcompatModsDir="$MODS" -PsmokeRunDir="$RUN" -PquickPlayWorld="$WORLD"
+```
+
+`DH350_FLIGHT_COVERAGE PASS` checks bounded admission, parent sharing, work
+selection with spare capacity and ordinary priority after slowing down.
+`DH350_FLIGHT_CAMERA PASS` checks the camera trigger and recovery below Y=356.
+Use `-Pdh350Smoke` in place of `-PflightCoverageSmoke` to run the wider surface,
+legacy scheduling and render checks.
+
+## 1.1.0 validation
+
+- 48 unit tests pass, including copied publication/cancellation/retry/priority
+  regressions and unchanged render detail during active flight.
+- Native DH 3.3.3 client passes alone, then with around_planet 0.10.1, Sodium
+  0.8.13, Sable 2.0.6, Create and Fabric Biome API: shared 8/4/2/1 publication,
+  priority over 2048+ waiting tasks, and disabled-mode native bypass.
+- Real quadtree distance/detail queries at 1, 100, 1000 and 10000 blocks return
+  the same values with flight active and inactive. The global render-floor hook
+  was removed, rather than scheduling regeneration of already available LODs.
+- Paired fixture detects the active 512-block circumference, rejects an ancestor
+  spanning beyond its canonical bounds and confirms the old scheduler is off.
+- All 8 native server GameTests pass with Sable and without DH, including connected
+  sublevels and high-altitude retention. DH and smoke fixtures are not bundled.
+
+## 1.1.2 flight generation guard
+
+The render floor remains removed. The previous speed/quiet-time policy now
+controls only admission of NEW queued DH work: native queue reduction skips
+tasks finer than the current generation floor, capped at initialDataDetail.
+Waiting tasks stay queued, in-flight tasks finish, and existing LOD data and
+render detail are unchanged. After slowing, finer work resumes progressively;
+leaving sky adaptation clears the guard. This restores a distinction lost in
+1.1.0, when removing render coarsening also allowed immediate fine generation
+during fast sky flight. It is not proof of the exact user's physical loading
+failure; that path needs the new flight eligibility trace.
+
+Every five seconds above Y320, [CRUISING-FLIGHT] records server enable/threshold,
+protocol availability, sky eligibility, tracked/selected ship, live hull and
+connected-assembly minimum Y, external anchors, and Sable terrain tickets
+skipped/allowed. Plot tickets are excluded from the terrain counters and remain
+native. Eligibility is still strict: the entire connected assembly must clear
+the altitude/collision margin; no safety checks were relaxed.
+
+A new real-client Sable fixture verifies protocol negotiation, temporary client
+view, native player ticket suspension and no real terrain under the crew. It
+then moves the ship/player through three fresh columns without generating them.
+Native queue regression verifies that fine jobs wait without cancellation,
+resume after leaving cruise, and that ready quadtree detail stays unchanged.
+
+В 1.1.4 добавлен ограниченный резерв грубого покрытия при насыщении очереди,
+очистка ненужных общих стадий и устойчивое измерение скорости камеры.
+Подробности: [dh-preview-reserve-114.md](dh-preview-reserve-114.md).

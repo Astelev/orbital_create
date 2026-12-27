@@ -8,6 +8,8 @@ public final class FlightLodPolicy {
     private final long refineInterval;
     private boolean active;
     private long lastFastTime;
+    private boolean covering;
+    private long lastTravel;
 
     public FlightLodPolicy(int coarseDetail, double fastSpeed, long quietDelay, long refineInterval) {
         if (coarseDetail < 0 || coarseDetail > 6 || !Double.isFinite(fastSpeed) || fastSpeed <= 0
@@ -18,6 +20,21 @@ public final class FlightLodPolicy {
         this.fastSpeed = fastSpeed;
         this.quietDelay = quietDelay;
         this.refineInterval = refineInterval;
+    }
+
+    public boolean matches(int detail, double speed, long quiet, long interval) {
+        return coarseDetail == detail && fastSpeed == speed && quietDelay == quiet && refineInterval == interval;
+    }
+
+    /** Native 3.5 refines on spare capacity. Release the preference after the quiet period. */
+    public int coverageDetail(double speed, long nowMillis) {
+        if (Double.isFinite(speed) && speed >= fastSpeed) {
+            covering = true;
+            lastTravel = nowMillis;
+        } else if (nowMillis < lastTravel || nowMillis - lastTravel >= quietDelay) {
+            covering = false;
+        }
+        return covering ? coarseDetail : 0;
     }
 
     public int sample(boolean inSkyFlight, double speed, long nowMillis) {

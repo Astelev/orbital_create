@@ -7,20 +7,41 @@
     "ChunkMapMixin",
     "EntityMixin",
     "sable.PhysicsChunkTicketManagerMixin",
+    "sable.HoldingChunkUnloadMixin",
+    "sable.SubLevelRemovalDiagnosticMixin",
     "sable.RapierFlightConnectionsMixin",
-    "sable.RapierFlightDisconnectMixin"
+    "sable.RapierFlightDisconnectMixin",
+    "dh.ProgressiveTaskRankMixin",
+    "dh.ProgressiveQueueMixin",
+    "dh.ProgressiveProviderMixin",
+    "dh.PreserveGeneratedColumnsMixin",
+    "dh.GenerationStepsProfileMixin",
+    "dh.GenerationBatchProfileMixin",
+    "dh.GenerationDiskProfileMixin",
+    "dh.GenerationLodProfileMixin",
+    "dh.GenerationLightProfileMixin",
+    "dh.GenerationRoughProfileMixin",
+    "dh.GenerationQueueProfileMixin",
+    "dh.GenerationWorkerProfileMixin",
+    "dh.GenerationTaskProfileMixin",
+    "dh.GenerationRoughPartsProfileMixin",
+    "dh.GenerationMaterialProfileMixin",
+    "dh.GenerationHeightFinderProfileMixin",
+    "dh.ChunkUpdateIdleWaitMixin",
+    "dh.TectonicCavelessDensityMixin"
   ],
   "client": [
     "ClientChunkCacheMixin",
     "dh.LodQuadTreeMixin",
+    "dh.LodRenderTraceMixin",
     "dh.ThreadPoolUtilMixin",
     "dh.FallbackPlaneMixin",
-    "dh.FallbackBiomeMixin",
     "dh.WorldGenerationPriorityMixin",
     "ClientLevelUnloadMixin",
     "dh.LodCoverageMixin"
   ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "plugin": "io.github.astelev.cruising.compat.dh.profile.DiagnosticMixinPlugin"
 }
