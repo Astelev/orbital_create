@@ -71,10 +71,20 @@ public abstract class LodRenderTraceMixin {
                         replacedSection = pos;
                     }
                 }
-            } else if (logCoarsening) {
+            } else {
                 for (int detail = DhSectionPos.getDetailLevel(pos) + 1; detail <= maxDetail; detail++) {
                     long parent = DhSectionPos.convertToDetailLevel(pos, (byte)detail);
                     if (!cruising$current.containsKey(parent)) continue;
+                    if (cruising$isApproaching(camera, pos)) {
+                        if (watch == null || !cruising$inWatch(watch, pos)) {
+                            int expected = Math.min(minRootRenderDetailLevel, calcExpectedDetailLevel(camera, parent));
+                            cruising$record(detail - 6 > expected ? "coarse fallback while finer meshes are pending"
+                                            : "coarse mesh selected at desired detail",
+                                    camera, pos, parent, expected, 1, false, false);
+                        }
+                        break;
+                    }
+                    if (!logCoarsening) break;
                     coarsened++;
                     int distance = DhSectionPos.getManhattanBlockDistance(pos, camera);
                     if (distance < nearestCoarsening) {
@@ -167,6 +177,14 @@ public abstract class LodRenderTraceMixin {
     }
 
     @Unique
+    private boolean cruising$isApproaching(DhBlockPos2D camera, long pos) {
+        if (cruising$previousCamera == null) return false;
+        int x = DhSectionPos.getCenterBlockPosX(pos);
+        int z = DhSectionPos.getCenterBlockPosZ(pos);
+        return camera.dist(x, z) < cruising$previousCamera.dist(x, z);
+    }
+
+    @Unique
     private void cruising$record(String transition, DhBlockPos2D camera, long oldPos,
             long newPos, int expected, int count, boolean watched, boolean missing) {
         var event = new LodRenderTransition();
@@ -174,10 +192,7 @@ public abstract class LodRenderTraceMixin {
         event.dimension = level.getLevelWrapper().getDimensionName();
         event.cameraX = camera.x;
         event.cameraZ = camera.z;
-        int centerX = DhSectionPos.getCenterBlockPosX(oldPos);
-        int centerZ = DhSectionPos.getCenterBlockPosZ(oldPos);
-        event.approaching = cruising$previousCamera != null
-                && camera.dist(centerX, centerZ) < cruising$previousCamera.dist(centerX, centerZ);
+        event.approaching = cruising$isApproaching(camera, oldPos);
         event.sectionX = DhSectionPos.getMinCornerBlockX(oldPos);
         event.sectionZ = DhSectionPos.getMinCornerBlockZ(oldPos);
         event.replacementX = DhSectionPos.getMinCornerBlockX(newPos);

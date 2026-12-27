@@ -60,10 +60,9 @@ public final class GenerationDiagnosticCommands {
   }
 
   private static int watch(CommandSourceStack source, int x, int z) {
-    LodRenderWatch.set(new LodRenderWatch(x, z));
-    if (!GenerationDiagnostics.capturing()) GenerationDiagnostics.start(60);
-    source.sendSuccess(() -> Component.literal("Cruising: tracking DH meshes within 384 blocks of "
-        + x + ", " + z + " in the JFR capture."), false);
+    GenerationDiagnostics.startWatching(x, z);
+    source.sendSuccess(() -> Component.literal("Cruising: requested a new 60s DH watch at "
+        + x + ", " + z + ". Output filename will include -watch-x" + x + "-z" + z + "."), false);
     return 1;
   }
 

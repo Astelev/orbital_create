@@ -58,6 +58,7 @@ public final class Dh350ClientSmoke {
     if (GenerationDiagnostics.forced()) {
      var dispatcher = new com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack>();
      GenerationDiagnosticCommands.register(dispatcher, false);
+     GenerationDiagnostics.stop();
      dispatcher.execute("cruising_diagnostics watch -32 -96", mc.getSingleplayerServer().createCommandSourceStack());
     }
     phase=2;return;

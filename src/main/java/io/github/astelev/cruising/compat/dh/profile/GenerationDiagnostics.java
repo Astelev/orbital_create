@@ -84,11 +84,25 @@ public final class GenerationDiagnostics {
 
   public static void start(int seconds) {
     int bounded = Math.max(10, Math.min(300, seconds));
+    prepareCapture();
+    EXEC.execute(() -> startCapture(bounded));
+  }
+
+  public static void startWatching(int x, int z) {
+    prepareCapture();
+    EXEC.execute(() -> {
+      if (recording != null) finishCapture("starting region watch");
+      manual = true;
+      LodRenderWatch.set(new LodRenderWatch(x, z));
+      startCapture(60);
+    });
+  }
+
+  private static void prepareCapture() {
     suspended = false;
     manual = true;
     AUTO.set(true);
     ensureReporter();
-    EXEC.execute(() -> startCapture(bounded));
   }
 
   public static void stop() {
@@ -128,6 +142,8 @@ public final class GenerationDiagnostics {
                   .format(java.time.Instant.now())
               + "-"
               + UUID.randomUUID().toString().substring(0, 8);
+      var watch = LodRenderWatch.active();
+      if (watch != null) name += "-watch-x" + watch.x() + "-z" + watch.z();
       reportPath = dir.resolve(name + ".txt");
       jfrPath = dir.resolve(name + ".jfr");
       reportBytes = 0;
@@ -181,6 +197,15 @@ public final class GenerationDiagnostics {
               "jdk.ThreadCPULoad",
               "jdk.PhysicalMemory")) recording.enable(event);
       recording.start();
+      if (watch != null) {
+        var marker = new LodRenderTransition();
+        marker.transition = "region watch started";
+        marker.sectionX = watch.x();
+        marker.sectionZ = watch.z();
+        marker.watched = true;
+        marker.commit();
+        append(List.of("Watching X/Z " + watch.x() + ", " + watch.z() + " within ±" + LodRenderWatch.RADIUS + " blocks."));
+      }
       finish = EXEC.schedule(() -> finishCapture("time limit"), seconds, TimeUnit.SECONDS);
       CruisingSpeed.LOGGER.info(
           "[CRUISING-GEN-DIAG] Started {}s capture. Output: {} and {}. Use /cruising_diagnostics"
@@ -193,6 +218,7 @@ public final class GenerationDiagnostics {
         recording.close();
         recording = null;
       }
+      LodRenderWatch.set(null);
       CruisingSpeed.LOGGER.warn(
           "[CRUISING-GEN-DIAG] JFR unavailable; aggregate timings remain active", e);
       append(List.of("JFR unavailable: " + e.getClass().getName() + ": " + e.getMessage()));
